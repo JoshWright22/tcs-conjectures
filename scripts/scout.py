@@ -42,7 +42,7 @@ def prompt(focus=""):
     lessons = rnd.LESSONS.read_text(encoding="utf-8")[-3000:] if rnd.LESSONS.exists() else ""
     today = dt.date.today().isoformat()
     return f"""You are the scout for this repo (public: github.com/JoshWright22/tcs-conjectures; current directory). You lead
-the research (Josh: "fable should be running the research"). The repo publishes NOVEL, notable results we can prove, on open
+the research (Josh: "fable should be running the research"). The repo publishes only NOVEL, IMPORTANT results we can prove (a fresh judge scores each 1-10 and only 7+ is published), on open
 problems in theoretical computer science and AI/ML theory, attacked by several models that check each other, verified
 in Lean 4 where possible. Earlier research: work/briefs/research-fable.md (read it if present).
 
@@ -82,8 +82,11 @@ TASKS (use web search and fetch heavily; open real sources):
    Open Problem Garden, Aaronson / Lipton-Regan / Kalai blog problems, Simons or Dagstuhl workshop lists), or a paper
    cited 50+ times. Skip one-paper curiosities and small tabulated values nobody cites. Uncrowded still applies: drop it
    if another AI or Lean effort has touched it in the last 90 days. For each, the goal is a result a researcher in that
-   field would cite: a counterexample, a new case of the famous statement, a better bound or constant. Check each is
-   still open with two sources (the paper and a citation search).
+   field would cite: a general theorem, a better asymptotic bound or constant on a named problem, a counterexample to a
+   named conjecture, or a new case of a renowned conjecture. IMPORTANT RESULTS ONLY (Josh 11/30: "im only looking for
+   important results"): never propose a row whose best outcome is a small-case table, exact values for small n, or a
+   computer enumeration; small cases count only as evidence toward the general statement, so name the row and its
+   notes after the general target. Check each is still open with two sources (the paper and a citation search).
 2. Look for what's new in AI-for-math and automated research (provers, search methods, verification tricks) that our
    loop (scripts/round.py) should adopt; write findings and a ranked list of changes to work/briefs/scout-{today}.md.
 3. Optionally make ONE small, clearly beneficial change under scripts/ (a better prompt, a missing check). Only commit
@@ -94,7 +97,7 @@ TASKS (use web search and fetch heavily; open real sources):
 End your reply with one JSON object:
 {{"rows": [{{"problem": "<short name: what is asked>", "source": "<paper + URL>", "field": "...",
   "Lean statement": "<FC `path.lean` or ours>", "chance": "Low|Med|High: <one-line reason>",
-  "open check": "<two URLs>", "notes": "<the most notable result we could prove>",
+  "open check": "<two URLs>", "notes": "<the general result we would aim for; small cases only as evidence>",
   "renown": "High|Med|Low: <why researchers know it: named conjecture, survey, citations>"}}],
  "changed_scripts": "<commit sha or empty>", "summary": "<3 lines>"}}"""
 

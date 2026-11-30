@@ -53,8 +53,16 @@ RULES = (
     "a new case, a new exact value, a better bound); refuting someone else's claimed proof is not our result (Josh "
     "11/29: \"I'd prefer to actually prove something\"). Read the DOSSIER first: if any item in it already proves "
     "your claim (an AI journal like Ideosphere, a Zenodo note, an SSRN copy, a GitHub Lean repo), pick a different "
-    "claim or say nothing new is in reach."
+    "claim or say nothing new is in reach. "
+    "IMPORTANT RESULTS ONLY (Josh 11/30: \"im only looking for important results\"): the target is the GENERAL "
+    "statement: a theorem for all n, a better asymptotic bound or constant on a named problem, a counterexample to a "
+    "named conjecture, or a new case of a renowned conjecture that researchers would cite. Exact values for small n, "
+    "tables a computer can enumerate, and special cases nobody cites are evidence or a stepping stone toward the "
+    "general statement, never the result. Before publishing, a fresh judge that sees only the problem and a one-line "
+    "description scores the result 1-10 for importance; below 7 it is filed under results/minor/ and not published."
 )
+IMPORTANT_MIN = 7  # importance score (1-10) a result needs to be published (Josh 11/30)
+MINOR_DIR = REPO / "results" / "minor"  # stepping stones: kept and verifiable, never in README Results or counts
 
 
 # ---------- TABLE.md ----------
@@ -336,19 +344,25 @@ def phase_sketch(R, openinfo):
             "not cross checking refrences and research all the time instead trying novel ideas\"): the literature check is "
             "already done, so do not search the web or re-read papers beyond a quick look at the source statement. Try at "
             "least three genuinely different ideas of your own (a new construction, an exhaustive / SAT / ILP search that "
-            "finds a witness or a new exact value, a new lemma or reduction, a different induction), and start a Lean "
+            "finds a witness or shows the pattern a general proof must follow, a new lemma or reduction, a different "
+            "induction), and start a Lean "
             f"skeleton in {R.work.relative_to(REPO)}/ early, with the core lemma left as `sorry`, compiling it with "
             "`lake env lean`, so the claim is shaped by what Lean can check. Falsify first: before you propose a claim, test it by exact or "
             "exhaustive computation on every case small enough to run, and say in the sketch what you ran and what "
-            "it showed. A partial result counts only if it is a case the source names as open, a strict extension of "
-            "the best known range, a counterexample, or a new exact value of a tabulated quantity; otherwise say that "
-            "nothing notable is in reach. Work in tiers: write down the full result first, then one or two weaker "
-            "results that would still count, try the strongest first and claim the highest tier you actually proved. "
+            "it showed. AIM AT THE GENERAL STATEMENT (Josh 11/30: \"im only looking for important results\"): a "
+            "theorem for all n, a better general bound or constant, a counterexample to a named conjecture, or a new "
+            "case of a renowned conjecture researchers would cite. Exact values for small n and computer-enumerable "
+            "tables are evidence and stepping stones (use them to guess the pattern, then prove the pattern), never the "
+            "claim; a judge scores importance before publishing and anything below 7/10 is not published. Work in "
+            "tiers: write down the full result first, then one or two weaker GENERAL results that would still be cited "
+            "(a weaker bound for all n, a natural infinite subclass), try the strongest first and claim the highest "
+            "tier you actually proved. "
             "Then end your reply with one JSON object: "
             '{"claim": "...", "kind": "full|counterexample|partial", "confidence": "Low|Med|High", '
             '"frontier": "<previous best and its URL>", "summary": "<3 lines>", '
-            '"deep_target": "<if nothing is provable now: the single most notable open target you found with a concrete '
-            'computational or proof route (e.g. decide a specific undecided case that would beat the record), else empty>", '
+            '"deep_target": "<if nothing is provable now: the single most important open target you found with a concrete '
+            'computational or proof route (e.g. a witness that would beat the record bound, or the general lemma the '
+            'small cases point to; never just more small cases), else empty>", '
             '"deep_route": "<the route: what to run or prove, why it could work, rough CPU-hours>"}\n'
             "Never answer just 'nothing notable is in reach': if no claim is provable now, name the best deep target.")
     lead = R.lead()
@@ -437,7 +451,10 @@ def phase_formalize(R, best, sketches, plans, lead_order):
             +
             "- No sorry, admit, axiom, native_decide, implemented_by. `decide` / `decide +kernel` are fine.\n"
             "- Then run `py -3.12 scripts/verify.py " + rel + "` and fix whatever fails. Done means it prints VERIFIED.\n"
-            "- If the full result is out of reach, prove the strongest honest special case and mark it partial.\n"
+            "- If the full result is out of reach, prove the strongest honest GENERAL partial result (a weaker bound "
+            "for all n, an infinite subclass) and mark it partial. A small-n table or a finite list of exact values is "
+            "a stepping stone only: it is filed under results/minor/, not published (Josh 11/30: \"im only looking "
+            "for important results\").\n"
             "- Add at the top a module docstring: what is proved, in plain words, and which parts are partial.\n"
             f"\nCHOSEN SKETCH (by {best}):\n{sketch}\n\nCROSSCHECK PLANS:\n{plan_txt}\n"
             "\nEnd your reply with one JSON object: "
@@ -535,6 +552,60 @@ def phase_novelty(R, describe):
     return j
 
 
+def important(score):
+    """True when the importance judge's score clears the publishing bar (Josh 11/30: "im only looking for important
+    results"). A missing or unreadable score is never important."""
+    try:
+        return float(score) >= IMPORTANT_MIN
+    except (TypeError, ValueError):
+        return False
+
+
+def minors(r):
+    m = re.search(r"\((\d+) minor", r["status"])
+    return int(m.group(1)) if m else 0
+
+
+def phase_importance(R, describe):
+    """A FRESH Fable session that sees only the source problem and the one-sentence description of the result, nothing
+    from the round, scores how important it is. None when no judge answered (the result is then held, never published)."""
+    if "claude" not in R.panel or not describe:
+        return None
+    prompt = (f"SOURCE PROBLEM: {R.row['problem']}\nSOURCE: {R.row['source']}\nFIELD: {R.row['field']}\n\n"
+              f"RESULT (one sentence): {describe}\n\n"
+              "TASK: Would a researcher in this field cite this as an important advance? Score 1-10 and explain.\n"
+              "Scale: 9-10 settles or substantially advances a renowned problem; 7-8 a new general theorem, a better "
+              "asymptotic bound or constant on a named problem, a counterexample to a named conjecture, or a new case of "
+              "a renowned conjecture that papers would cite; 4-6 a modest special case or an incremental bound few would "
+              "cite; 1-3 exact values for small n, a table a computer can enumerate, a special case nobody cites, or a "
+              "known result. Judge the result, not the effort or the verification. Do not research at length.\n"
+              "Also name the general statement researchers actually want here, if this result is only a step toward it.\n"
+              'End with one JSON object: {"score": <1-10>, "why": "<2 lines>", "general_target": "<the general '
+              'statement, one line>"}')
+    r = R.ask("claude", "importance-fresh", prompt, timeout_min=15, max_turns=12)
+    j = (models.extract_json(r.text) if r.ok else None) or {}
+    try:
+        j["score"] = float(j["score"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    R.log(f"importance (fresh Fable): {j['score']:g}/10 {str(j.get('why', ''))[:150]}")
+    return j
+
+
+def file_minor(R, label, writer, rep, faithful, openinfo, novelty, best, imp):
+    """A verified result below the importance bar: write-up and Lean file go to results/minor/<slug>/ and the Lean
+    module moves to LeanConjectures/Minor/ (still built and verifiable), out of README Results and the headline counts.
+    Caller holds Lock. Returns the folder."""
+    out = write_result(R, label, writer, rep, faithful, openinfo, novelty, best, base=MINOR_DIR, importance=imp)
+    dest = REPO / "LeanConjectures" / "Minor" / R.lean_path.name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if R.lean_path.exists():
+        shutil.move(str(R.lean_path), str(dest))
+    R.removed = [R.lean_path.relative_to(REPO).as_posix()]
+    R.extra_paths = [dest.relative_to(REPO).as_posix(), out.relative_to(REPO).as_posix()]
+    return out
+
+
 # ---------- write-up ----------
 
 def reply_of(path):
@@ -576,9 +647,18 @@ def write_records(R, out):
     (out / "PRIOR_AUDIT.md").write_text("\n".join(pa), encoding="utf-8")
 
 
-def write_result(R, label, writer, rep, faithful, openinfo, novelty, best):
-    out = REPO / "results" / R.slug
+def write_result(R, label, writer, rep, faithful, openinfo, novelty, best, base=None, importance=None):
+    out = (base or REPO / "results") / R.slug
     out.mkdir(parents=True, exist_ok=True)
+    lean_rel = ("LeanConjectures/Minor/" if base == MINOR_DIR else "LeanConjectures/") + R.lean_path.name
+    imp_txt = ""
+    if importance:
+        imp_txt = (f"\n**Importance (fresh Fable judge, sees only the problem and the sentence below):** "
+                   f"{importance.get('score', 0):g}/10. {importance.get('why', '')}\n")
+        if base == MINOR_DIR:
+            imp_txt += ("\n> **Minor result / stepping stone.** Below the publishing bar of "
+                        f"{IMPORTANT_MIN}/10, so it is not in the README results or the counts. The open target is the "
+                        f"general statement: {importance.get('general_target', '') or R.row['problem']}\n")
     shutil.copy2(R.lean_path, out / R.lean_path.name)
     try:
         write_records(R, out)
@@ -593,12 +673,12 @@ def write_result(R, label, writer, rep, faithful, openinfo, novelty, best):
     (out / "README.md").write_text(f"""# {R.row['problem']}
 
 **Status:** {label} · **Source:** {R.row['source']} · **Field:** {R.row['field']}
-{known}
+{known}{imp_txt}
 ## What was proved
 
 {faithful.get('describe') or '(see the Lean file)'}
 
-Lean file: [`{R.lean_path.name}`]({R.lean_path.name}) (also built as `LeanConjectures.{R.module}`).
+Lean file: [`{R.lean_path.name}`]({R.lean_path.name}) (also built as `{lean_rel[:-5].replace('/', '.')}`).
 Records: [written proof](PROOF.md) · [reviews](REVIEW.md) · [prior-art audit](PRIOR_AUDIT.md).
 Formal statement: `{R.fc.relative_to(FC).as_posix() if R.fc else 'ours'}` in google-deepmind/formal-conjectures at `d0fda09`.
 
@@ -607,7 +687,7 @@ Formal statement: `{R.fc.relative_to(FC).as_posix() if R.fc else 'ours'}` in goo
 {checks}
 - Independent statement review ({faithful.get('_by') or 'model'}): {'faithful' if faithful.get('faithful') else 'issues'}. {faithful.get('issues') or ''}
 
-Reproduce: `lake exe cache get && py -3.12 scripts/verify.py LeanConjectures/{R.lean_path.name}`
+Reproduce: `lake exe cache get && py -3.12 scripts/verify.py {lean_rel}`
 
 ## Who did what
 
@@ -653,6 +733,9 @@ def commit(R, msg, keep_lean=False):
     paths = ["TABLE.md", "README.md", "HISTORY.md", "LESSONS.md", "CONTENTS.md", "docs", f"results/{R.slug}"]
     if keep_lean:
         paths.append(R.lean_path.relative_to(REPO).as_posix())
+    paths += getattr(R, "extra_paths", [])
+    for p in getattr(R, "removed", []):  # moved away (a minor result's Lean file): stage the removal if it was tracked
+        git("rm", "--cached", "-q", "--ignore-unmatch", "--", p)
     git("add", "--", *[p for p in paths if (REPO / p).exists()])
     trailer = "Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>" if "claude" in getattr(R, "did", {}) else ""
     c = git("commit", "-m", msg + ("\n\n" + trailer if trailer else ""))
@@ -766,6 +849,9 @@ How to work:
   `decide` / `decide +kernel` on the witness, and run `py -3.12 scripts/verify.py {rel}` until it prints VERIFIED.
   A solver "infeasible" without a Lean-checked certificate is progress for campaign.md, not a result.
 - Before writing the Lean file, re-check the dossier and search once more that the exact claim is not already known.
+- Important results only (Josh 11/30: "im only looking for important results"): the target is the general statement
+  or a better general bound. Small-n values and enumerated tables are evidence for it, never the result; a fresh
+  judge scores importance and anything below 7/10 goes to results/minor/, not to the published Results.
 End with one JSON object: {{"settled": true|false, "verified": true|false, "claim": "...", "progress": "<3 lines>",
 "next": "<what campaign {n + 1} should do, or empty if the route is exhausted>"}}""")
     def more(text):
@@ -932,7 +1018,41 @@ def finish(R, writer, rep, openinfo, best, tried_txt):
     else:
         label = "partial"
     novelty = phase_novelty(R, faithful.get("describe", "")) if label != "not verified" else {}
+    # importance gate (Josh 11/30: "im only looking for important results"): a fresh Fable session that sees only the
+    # source problem and the one-sentence description scores it; only IMPORTANT_MIN or more is published
+    imp = None
+    if label != "not verified" and not novelty.get("known"):
+        imp = phase_importance(R, faithful.get("describe", ""))
+        if imp is None:
+            if row["status"].startswith("needs review"):
+                R.log("importance review still pending: no fresh judge answered")
+                return {"result": "needs review", "slug": R.slug, "writer": writer, "repeat": True}
+            with Lock():
+                update_row(row["problem"], status="needs review", models_tried=tried_txt,
+                           notes=f"Lean-verified by {writer}; waiting for the importance review "
+                                 f"(LeanConjectures/{R.lean_path.name})")
+                add_history(f"- {today} {row['problem']}: Lean proof by {models.PANEL[writer]['label']} verified and "
+                            "reviewed; importance review pending")
+                add_lessons(R)
+                commit(R, f"Lean-verified, importance review pending: {R.slug}", keep_lean=True)
+            return {"result": "needs review", "slug": R.slug, "writer": writer}
     with Lock():
+        if imp is not None and not important(imp["score"]):
+            # a stepping stone: kept and verifiable under results/minor/, the problem stays open for the general version
+            out = file_minor(R, f"minor ({label})", writer, rep, faithful, openinfo, novelty, best, imp)
+            prev = getattr(R, "prev_status", row["status"])
+            n = minors({"status": prev}) + 1
+            target = imp.get("general_target") or row["problem"]
+            update_row(row["problem"], status=f"queued ({n} minor result{'s' if n > 1 else ''} kept)" if n < 2
+                       else "parked (minor results only)", models_tried=tried_txt,
+                       notes=f"GENERAL TARGET: {target}. Stepping stone, not published: [minor result]"
+                             f"({out.relative_to(REPO).as_posix()}/) {faithful.get('describe', '')}"[:600])
+            add_history(f"- {today} {row['problem']}: Lean-verified {label} result by {models.PANEL[writer]['label']} "
+                        f"kept as a minor stepping stone (importance {imp['score']:g}/10, below {IMPORTANT_MIN}; not "
+                        f"counted). {faithful.get('describe', '')[:160]}")
+            add_lessons(R)
+            commit(R, f"Minor result (importance {imp['score']:g}/10), not published: {R.slug}")
+            return {"result": "minor", "slug": R.slug, "writer": writer, "importance": imp["score"]}
         if label == "not verified":
             n = tries({"status": getattr(R, "prev_status", "")}) + 1
             update_row(row["problem"], status="parked" if n >= 2 else f"failed ({n} tries)", models_tried=tried_txt,
@@ -950,11 +1070,12 @@ def finish(R, writer, rep, openinfo, best, tried_txt):
                         f"not counted: prior work found ({novelty.get('where', '')}).")
             label, keep = "prior work found", True
         else:
-            write_result(R, label, writer, rep, faithful, openinfo, novelty, best)
+            write_result(R, label, writer, rep, faithful, openinfo, novelty, best, importance=imp)
             update_row(row["problem"], status=label, models_tried=tried_txt,
                        notes=f"[result](results/{R.slug}/) {faithful.get('describe', '')}"[:300])
             add_history(f"- {today} {row['problem']}: **{label}**. {faithful.get('describe', '')[:200]} "
-                        f"Lean proof: {models.PANEL[writer]['label']}; statement review: {by}.")
+                        f"Lean proof: {models.PANEL[writer]['label']}; statement review: {by}"
+                        + (f"; importance {imp['score']:g}/10." if imp else "."))
             keep = True
         add_lessons(R)
         commit(R, f"{label}: {R.slug}", keep_lean=keep)

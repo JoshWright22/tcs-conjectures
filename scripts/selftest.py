@@ -29,5 +29,12 @@ check("table: parses rows with empty cells", all(len(r) == len(t["cols"]) for r 
 check("table: slug/module", rnd.module_of(rnd.slug_of({"problem": "WOWII Conj. 84: x"})) == "WowiiConj84")
 src = "namespace A\n-- CLAIM: full B.c\ntheorem t : True := trivial\n-- CLAIM: ours\nlemma u : True := trivial\nend A\n"
 check("verify: claims with namespace", verify.claims(src) == [("full", "B.c", "A.t"), ("ours", None, "A.u")])
+check("importance gate: 7 publishes, 6.9 does not",
+      rnd.important(7) and rnd.important("8") and not rnd.important(6.9) and rnd.IMPORTANT_MIN == 7)
+check("importance gate: missing score never publishes", not rnd.important(None) and not rnd.important("n/a"))
+check("minor count from status", rnd.minors({"status": "queued (1 minor result kept)"}) == 1
+      and rnd.minors({"status": "queued"}) == 0)
+check("minor rows are still queued for pick()", rnd.pick({"rows": [{"status": "queued (1 minor result kept)",
+      "rank": "1", "notes": ""}]}) is not None)
 print("selftest: all pass" if ok else "selftest: FAILURES")
 sys.exit(0 if ok else 1)

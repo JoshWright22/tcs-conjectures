@@ -25,6 +25,20 @@ def status_of(r):
     return None
 
 
+def minor_results():
+    """Stepping stones under results/minor/ (Josh 11/30: "im only looking for important results"): Lean-verified but
+    below the importance bar, so never in the README Results table or the headline counts. [(title, folder, lean)]"""
+    out = []
+    for d in sorted((REPO / "results" / "minor").glob("*/")):
+        readme = d / "README.md"
+        if not readme.exists():
+            continue
+        title = readme.read_text(encoding="utf-8").splitlines()[0].lstrip("# ").strip()
+        lean = sorted(d.glob("*.lean"))
+        out.append((title, f"results/minor/{d.name}/", lean[0].name if lean else None))
+    return out
+
+
 def readme_table(rs):
     res = [r for r in rs if status_of(r)]
     if not res:
@@ -50,8 +64,11 @@ def progress(rs):
     working = [r["problem"] for r in rs if r["status"].startswith("working")]
     out = [f"*Updated {dt.datetime.now():%Y-%m-%d %H:%M} (Arizona time) by the loop.*", "",
            f"- **Results:** {count('verified', 'counterexample')} verified or counterexample, {count('partial')} partial",
-           f"- **Not counted:** {count('prior work found')} where prior work turned up, {count('skip')} already solved "
-           f"before we started, {count('failed', 'parked')} attempts without a verified result",
+           f"- **Not counted:** {len(minor_results())} [minor stepping stones](CONTENTS.md#minor-results-and-stepping-stones-not-published) "
+           f"(Lean-verified, below the importance bar), {count('prior work found')} where prior work turned up, "
+           f"{count('skip (already')} already solved before we started, {count('skip (others')} others are working on, "
+           f"{count('skip (minor')} skipped as too minor to be worth compute, {count('failed', 'parked')} attempts without "
+           "a verified result",
            f"- **Queue:** {count('queued')} problems waiting, {count('needs review')} awaiting an independent review",
            f"- **Working on now:** {'; '.join(working) if working else 'nothing at this moment'}",
            "", "Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):", ""]
@@ -72,6 +89,10 @@ def catalogue(rs):
              "[TABLE.md](TABLE.md) after each round.", "", "## Results", ""]
     lines += [f"- [{r['problem']}]({link_of(r) or 'TABLE.md'}) · {r['field']} · **{status_of(r)}** · {r['source']}"
               for r in res] or ["- none yet"]
+    lines += ["", "## Minor results and stepping stones (not published)", "",
+              "Lean-verified, but an independent judge scored them below the importance bar (Josh: \"im only looking "
+              "for important results\"). Kept as evidence toward the general problem, which stays open in the queue.", ""]
+    lines += [f"- [{t}]({link})" for t, link, _ in minor_results()] or ["- none"]
     lines += ["", "## Prior work found (not counted as new results)", ""]
     lines += [f"- [{r['problem']}]({link_of(r) or 'TABLE.md'}) · {r['notes'][:220]}" for r in prior] or ["- none"]
     lines += ["", "## Skipped before any proof work", ""]
