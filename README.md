@@ -21,15 +21,16 @@ Curated by Josh Wright with Claude Fable 5.2, Claude Opus 5.5, GPT-6.2 and Gemin
 ## Progress
 
 <!-- PROGRESS START -->
-*Updated 2026-11-30 09:46 (Arizona time) by the loop.*
+*Updated 2026-11-30 10:18 (Arizona time) by the loop.*
 
 - **Results:** 0 verified or counterexample, 1 partial
-- **Not counted:** 3 where prior work turned up, 32 already solved before we started, 1 attempts without a verified result
+- **Not counted:** 3 where prior work turned up, 32 already solved before we started, 2 attempts without a verified result
 - **Queue:** 41 problems waiting, 0 awaiting an independent review
-- **Working on now:** Labeled sample compression of size exactly d for VC dimension d, on small domains; Additive squares over 4 or 5 integers: avoidable?; Degree vs sensitivity exponent: improve log₃6 ≈ 1.631 (upper limit 2); Block sensitivity versus sensitivity separation: beat bs = (2/3)s^2 - (1/3)s (Ambainis-Sun), or the exact maximum of bs for s = 3, 4
+- **Working on now:** Labeled sample compression of size exactly d for VC dimension d, on small domains; Degree vs sensitivity exponent: improve log₃6 ≈ 1.631 (upper limit 2); Block sensitivity versus sensitivity separation: beat bs = (2/3)s^2 - (1/3)s (Ambainis-Sun), or the exact maximum of bs for s = 3, 4
 
 Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):
 
+- 2026-11-30 Additive squares over 4 or 5 integers: avoidable?: no verified result (Claude Fable 5.2)
 - 2026-11-30 EFX for three agents and nine additive chores: skipped, already settled (https://arxiv.org/abs/2609.10585)
 - 2026-11-30 Scout (Claude Fable 5.2) added 5 problems to TABLE.md
 - 2026-11-30 Recursive teaching dimension: a class with RTD/VCD > 5/3, or VCD = 2 with RTD = 4: Lean-verified partial result by Claude Fable 5.2, not counted: prior work found (https://jmlr.org/papers/volume15/doliwa14a/doliwa14a.pdf).
@@ -37,7 +38,6 @@ Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):
 - 2026-11-30 Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2): **partial**. For 2 ≤ n ≤ 7 balls with three colours, the exact worst-case number of same-colour comparisons needed to find a plurality ball or declare that none exists is ⌊5n/3⌋ − 2 (1, 3, 4, 6, 8, 9), so the Aign Lean proof: Claude Fable 5.2; statement review: Gemini 4 Hydrogen + Claude Fable 5.2 (fresh session, no context).
 - 2026-11-30 Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2): **partial**. For 2 ≤ n ≤ 7 balls coloured with three colours, the minimum worst-case number of pairwise same-colour comparisons needed to find a plurality ball or state that none exists is exactly ⌊5n/3⌋ − 2 (1, 3 Lean proof: Claude Fable 5.2; statement review: Gemini 4 Hydrogen + Claude Fable 5.2 (fresh session, no context).
 - 2026-11-30 Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2): Lean proof by Claude Fable 5.2 verified; independent statement review pending
-- 2026-11-29 Disjoint Golomb rulers: new exact values of H(I,J): no verified result (Claude Fable 5.2)
 <!-- PROGRESS END -->
 
 ## Verification

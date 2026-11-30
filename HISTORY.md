@@ -2,6 +2,7 @@
 
 One line per round, newest first.
 
+- 2026-11-30 Additive squares over 4 or 5 integers: avoidable?: no verified result (Claude Fable 5.2)
 - 2026-11-30 EFX for three agents and nine additive chores: skipped, already settled (https://arxiv.org/abs/2609.10585)
 - 2026-11-30 Scout (Claude Fable 5.2) added 5 problems to TABLE.md
 - 2026-11-30 Recursive teaching dimension: a class with RTD/VCD > 5/3, or VCD = 2 with RTD = 4: Lean-verified partial result by Claude Fable 5.2, not counted: prior work found (https://jmlr.org/papers/volume15/doliwa14a/doliwa14a.pdf).

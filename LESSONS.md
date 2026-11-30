@@ -21,3 +21,8 @@ Short, reusable notes from earlier rounds. Every round reads the end of this fil
 - To glue two copies of a set family, parameterize by two embeddings i j : X ↪ Y with disjoint ranges and prove each block lemma once, then get the other block from `union_comm`; `Finset.subset_map_iff` turns 'U inside a block' into `U = U'.map i` without toLeft/toRight.
 - `decide` handles `Finset.Shatters` and bounded quantifiers over `Finset (Fin 4)` families of about 9 sets in seconds, so vcDim bounds can be proved by `Finset.sup_le` + `mem_shatterer` + `revert U; decide`.
 - On this PC lake is not on PATH in Git Bash; prepend `$HOME/.elan/bin` before calling `lake env lean`.
+
+## 2026-11-30 degree-vs-sensitivity-exponent (deep campaign 1)
+- Before a long SAT run on a symmetric Boolean-function existence question, average over the symmetry group and solve the tiny LP/ILP in orbit counts: here it settled in seconds a case two solver runs left undecided, and its dual is a short certificate Lean can check.
+- A kernel `decide` with ~1M steps can hold ~10 GB and the machine scheduler then suspends lean.exe; prune the computation (visit only supersets, carry the type as an accumulator), cut it into slices, and put `set_option Elab.async false` before them so slices are not checked in parallel.
+- For bit-mask subset sums, `S &&& (2*y+b) = S ↔ S % 2 ≤ b ∧ S/2 &&& y = S/2` (via `Nat.testBit_and`, `Nat.eq_of_testBit_eq`) plus `∑ x < 2n = ∑ y < n, g(2y) + g(2y+1)` gives a clean induction for any low-bit-first recursion.
