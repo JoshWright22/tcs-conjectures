@@ -42,7 +42,7 @@ def prompt(focus=""):
     lessons = rnd.LESSONS.read_text(encoding="utf-8")[-3000:] if rnd.LESSONS.exists() else ""
     today = dt.date.today().isoformat()
     return f"""You are the scout for this repo (public: github.com/JoshWright22/tcs-conjectures; current directory). You lead
-the research (Josh: "fable should be running the research"). The repo publishes NOVEL small-but-notable results on open
+the research (Josh: "fable should be running the research"). The repo publishes NOVEL, notable results we can prove, on open
 problems in theoretical computer science and AI/ML theory, attacked by several models that check each other, verified
 in Lean 4 where possible. Earlier research: work/briefs/research-fable.md (read it if present).
 
@@ -87,7 +87,7 @@ TASKS (use web search and fetch heavily; open real sources):
 End your reply with one JSON object:
 {{"rows": [{{"problem": "<short name: what is asked>", "source": "<paper + URL>", "field": "...",
   "Lean statement": "<FC `path.lean` or ours>", "chance": "Low|Med|High: <one-line reason>",
-  "open check": "<two URLs>", "notes": "<first small result to aim for>"}}],
+  "open check": "<two URLs>", "notes": "<the most notable result we could prove>"}}],
  "changed_scripts": "<commit sha or empty>", "summary": "<3 lines>"}}"""
 
 

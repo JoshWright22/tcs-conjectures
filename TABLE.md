@@ -1,6 +1,6 @@
 # Candidate problems
 
-Open problems in theoretical computer science and learning theory, ranked by how likely one round is to produce a Lean-verified, notable result. The focus (from the 11/29 research report) is small finite objects: concept classes, Boolean functions and automata, where a result is an explicit witness or an exhaustive small case that the Lean kernel checks. Rows from the first, math-only table are kept below at lower priority.
+Open problems in theoretical computer science and learning theory, ranked by how likely one round is to produce a Lean-verified, notable result. The focus is notable results we can prove: concept classes, Boolean functions, automata and algorithm constants, where a result is a theorem, an explicit witness or an exhaustive case that the Lean kernel checks, on problems no other AI effort is working on. Rows from the first, math-only table are kept below at lower priority.
 
 The loop works the top `queued` row, then re-ranks from what it learned.
 

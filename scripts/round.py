@@ -40,9 +40,9 @@ CHANCE = {"High": 0, "Med": 1, "Low-Med": 2, "Low": 3}
 DONE = ("verified", "partial", "counterexample", "skip", "parked")
 
 RULES = (
-    "House rules: this is a public repo of small but notable, honestly labelled advances on open problems, checked in "
+    "House rules: this is a public repo of notable, honestly labelled advances on open problems that we can prove, checked in "
     "Lean 4 + Mathlib (Lean v4.33.1, Mathlib v4.33.1, formal-conjectures pinned at d0fda09 under ref/ and as a lake "
-    "dependency). A small, clean, fully verified special case beats an ambitious unverified claim. Never claim more "
+    "dependency). Aim for the most notable result you can actually prove; a fully verified result beats an unverified claim. Never claim more "
     "than Lean checks. Never post anything anywhere, never email anyone, never open PRs or issues. Don't touch "
     "files outside this repo. Heavy searches: keep each under ~10 CPU-minutes. Aim to PROVE something new (a theorem, "
     "a new case, a new exact value, a better bound); refuting someone else's claimed proof is not our result (Josh "
@@ -302,7 +302,7 @@ def phase_open(R):
 
 
 def phase_sketch(R, openinfo):
-    task = ("\nTASK (sketch, independent work): Find the most promising small but notable result you can actually get "
+    task = ("\nTASK (sketch, independent work): Find the most notable result you can actually prove and get "
             "verified in Lean here: a full proof, a counterexample, or a clearly stated special case / partial result "
             f"(known special cases: {openinfo.get('partial_known', '')}). You may run quick Python searches in "
             f"{R.work.relative_to(REPO)}/ (create it; keep each under ~10 CPU-minutes). Write your sketch to "
