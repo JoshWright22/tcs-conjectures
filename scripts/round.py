@@ -313,7 +313,9 @@ def phase_sketch(R, openinfo):
             "exhaustive computation on every case small enough to run, and say in the sketch what you ran and what "
             "it showed. A partial result counts only if it is a case the source names as open, a strict extension of "
             "the best known range, a counterexample, or a new exact value of a tabulated quantity; otherwise say that "
-            "nothing notable is in reach. Then end your reply with one JSON object: "
+            "nothing notable is in reach. Work in tiers: write down the full result first, then one or two weaker "
+            "results that would still count, try the strongest first and claim the highest tier you actually proved. "
+            "Then end your reply with one JSON object: "
             '{"claim": "...", "kind": "full|counterexample|partial", "confidence": "Low|Med|High", '
             '"frontier": "<previous best and its URL>", "summary": "<3 lines>"}')
     lead = R.lead()
