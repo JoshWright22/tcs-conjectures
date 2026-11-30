@@ -32,7 +32,7 @@ def due():
         return True
 
 
-def prompt():
+def prompt(focus=""):
     t = rnd.read_table()
     names = "\n".join(f"- {r['problem']} [{r['status']}]" for r in t["rows"])
     recent = sorted((rnd.STATE / "rounds").glob("*"))[-6:] if (rnd.STATE / "rounds").exists() else []
@@ -58,6 +58,13 @@ HISTORY.md (start):
 LESSONS.md (end):
 {lessons}
 
+UNCROWDED ONLY (Josh 11/29: "the whole point is to tackle problems in spaces no one has bothered"). Many AI efforts
+now swarm google-deepmind/formal-conjectures and erdosproblems.com (open-math-agents, SolveEveryProblem,
+conjectures-lean, The-Last-Math-Competition, solved-conjectures, ProveIt, V3R1T4S and more). Before proposing a problem,
+search GitHub (code, PRs, issues) and the web for AI or Lean work on it in the last 90 days; drop it if anyone is on
+it. Problems already stated in formal-conjectures are almost always crowded: prefer problems with no Lean statement.
+Every row you return is checked again by scripts/crowd.py and dropped if crowded, so don't waste effort on those.
+{("FOCUS FOR THIS RUN: " + focus + chr(10)) if focus else ""}
 TASKS (use web search and fetch heavily; open real sources):
 1. Find 5-10 NEW open problems in TCS / AI theory where a few hours of multi-model work could give a real new result
    (a counterexample, a small case, a special case, a better constant). Sources: COLT open problems, recent arXiv
@@ -79,6 +86,16 @@ End your reply with one JSON object:
 
 
 def add_rows(rows):
+    import crowd
+    kept = []
+    for x in rows:
+        row = {"problem": x.get("problem", ""), "source": x.get("source", ""), "open check": x.get("open check", ""),
+               "notes": x.get("notes", ""), "Lean statement": x.get("Lean statement", "ours")}
+        c = crowd.check(row)
+        print(("CROWDED, dropped: " if c["crowded"] else "clear: ") + row["problem"][:70] + " :: " + crowd.summary(c))
+        if not c["crowded"]:
+            kept.append(x)
+    rows = kept
     with rnd.Lock():
         t = rnd.read_table()
         have = {r["problem"].lower()[:40] for r in t["rows"]}
@@ -99,7 +116,7 @@ def add_rows(rows):
     return added
 
 
-def main(force=False):
+def main(force=False, focus=""):
     if not force and not due():
         print("scout: not due")
         return
@@ -113,7 +130,7 @@ def main(force=False):
     try:
         STAMP.parent.mkdir(parents=True, exist_ok=True)
         STAMP.write_text(json.dumps({"t": time.time()}), encoding="utf-8")
-        r = models.call("claude", prompt(), "scout", timeout_min=120, max_turns=200, git=True)
+        r = models.call("claude", prompt(focus), "scout", timeout_min=120, max_turns=200, git=True)
         out = rnd.STATE / f"scout-{dt.datetime.now():%Y%m%d-%H%M}.md"
         out.write_text(r.text, encoding="utf-8")
         j = models.extract_json(r.text) or {}
@@ -130,4 +147,5 @@ def main(force=False):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    main("--force" in sys.argv)
+    a = sys.argv[1:]
+    main("--force" in a, a[a.index("--focus") + 1] if "--focus" in a else "")
