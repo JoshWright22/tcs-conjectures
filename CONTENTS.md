@@ -14,6 +14,7 @@ Every problem this repository has worked on, with what was found. Generated from
 
 ## Skipped before any proof work
 
+- EFX for three agents and nine additive chores · skip (already solved) · Anonymous, 'Nine chores for three agents', Zenodo 10.5281/zenodo.23234194 (v1.1.0-candidate, 8 Oct 2026; repo ipitchford/efx-nine-chores) - unrefereed computer-
 - Avoiding threshold of synchronizing automata: always at most 2n−2? (Conj. 2) · skip (others on it) · crowd check 2026-11-29: 2 other repos: elder-plinius/V3R1T4S, the-omega-institute/trureturing
 - Multiplicative persistence ≤ 11 · skip (others on it) · crowd check 2026-11-29: 3 other repos: TheAlgorithms/JavaScript, jfairfaxball-348/Homology-Homotopy-and-Applications, lefttosolve2/open-math-agents
 - Latin square of order 11 has a transversal · skip (others on it) · crowd check 2026-11-29: 9 other repos: bespokelabsai/conjecture-bench, bespokelabsai/conjecture-bench-old, competemath/emissary-archangel, flatland-association/
