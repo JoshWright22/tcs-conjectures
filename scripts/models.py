@@ -16,7 +16,9 @@ CLAUDE_MODEL = "claude-fable-5-2"  # Josh 11/29: "fable should lead the research
 
 # name -> how to reach it. "claude" counts against Josh's weekly Claude limit; the others don't.
 PANEL = {
-    "claude": {"label": "Claude Fable 5.2", "kind": "claude", "model": CLAUDE_MODEL},
+    # Josh 11/29: "I need to see the agents in t3": Fable runs as a T3 thread too (falls back to claude -p when the
+    # T3 app is not running, so the loop never stops)
+    "claude": {"label": "Claude Fable 5.2", "kind": "t3", "provider": "claudeAgent_3", "model": CLAUDE_MODEL},
     "gpt": {"label": "GPT-6.2 Astra", "kind": "t3", "provider": "codex", "model": "gpt-6.2-astra"},
     "gemini": {"label": "Gemini 4 Hydrogen", "kind": "t3", "provider": "antigravity", "model": "gemini-4-hydrogen"},
 }
@@ -72,13 +74,24 @@ def env():
     return e
 
 
-def call(name, prompt, title, timeout_min=30, max_turns=60, log=None, git=False):
+WORKER_NOTE = ("[Unattended tcs-conjectures loop worker. Josh is not watching this thread live: never end with "
+               "NEEDS JOSH or a question, never ask for input; do the task, then end with the requested JSON.]\n\n")
+
+
+def t3_down(text):
+    return bool(re.search(r"ECONNREFUSED|could not connect|connection refused|server is not running|"
+                          r"no running T3|fetch failed|could not start", text or "", re.I))
+
+
+def call(name, prompt, title, timeout_min=30, max_turns=60, log=None, git=False, _headless=False):
     """Run one model on one prompt (it may use tools in the repo). Never raises."""
     spec = PANEL[name]
     t0 = time.time()
+    if spec["kind"] == "t3" and not _headless:
+        prompt = WORKER_NOTE + prompt
     try:
-        if spec["kind"] == "claude":
-            cmd = ["claude", "-p", "--model", spec["model"], "--max-turns", str(max_turns),
+        if _headless:
+            cmd = ["claude", "-p", "--model", CLAUDE_MODEL, "--max-turns", str(max_turns),
                    "--allowedTools", CLAUDE_TOOLS + (GIT_TOOLS if git else ""), "--output-format", "text"]
             p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, encoding="utf-8",
                                errors="replace", cwd=REPO, env=env(), timeout=timeout_min * 60, shell=False)
@@ -102,6 +115,11 @@ def call(name, prompt, title, timeout_min=30, max_turns=60, log=None, git=False)
         ok, text = False, f"timed out after {timeout_min} min"
     except OSError as e:
         ok, text = False, f"could not start: {e}"
+    if not ok and name == "claude" and not _headless and t3_down(text):
+        # the T3 app is closed: run the same Fable job headless instead
+        if log:
+            log("claude: T3 unreachable, running headless")
+        return call(name, prompt.replace(WORKER_NOTE, "", 1), title, timeout_min, max_turns, log, git, _headless=True)
     if not ok and LIMIT_RE.search(text or ""):
         set_cooldown(name, text)
     r = Reply(name, ok, text, round(time.time() - t0, 1))
