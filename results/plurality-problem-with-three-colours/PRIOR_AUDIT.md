@@ -55,25 +55,17 @@ Query terms: `Plurality problem with three colours`. Collected automatically; op
 
 ## novelty check · Claude Fable 5.2
 
-I found no published source giving these exact values, but one likely place could not be read: the full text of Aigner's survey "Two Colors and More" (Springer 2007, paywalled), where the upper bound is conjectured sharp.
+I found no prior publication of these exact values, so the result looks new for n = 5, 6, 7; n = 2 and n = 4 already follow from the source paper's own bounds, and n = 3 is elementary.
 
-- **What the literature says:** every later paper I could read still quotes only the 2005 bounds 3⌊n/2⌋ − 2 ≤ L₃(n) ≤ ⌊5n/3⌋ − 2. Gerbner–Lenger–Vizer (arXiv 1708.05864) calls the pairwise problem "still unsolved" and says the upper bound "is conjectured to be sharp" in Aigner's survey. Wiener's Emléktábla workshop problem note says both bounds are the best known. Neither mentions small-n values or a computer search.
-- **What is already implied by the source:** for n = 2 and n = 4 the paper's two bounds coincide (1 and 4), and n = 3 is trivial. The new content is therefore only n = 5, 6, 7, where the lower bound goes from 4, 7, 7 to 6, 8, 9.
-- **Citing papers:** Semantic Scholar lists about 23 papers citing the journal version and 9 citing the STACS version. None of their titles concerns exact small-n values for the pairwise three-colour problem. I read three of them in full (Gerbner–Lenger–Vizer, Chung–Graham–Mao–Yao, Gerbner–Katona–Pálvölgyi–Patkós) and judged the rest by title.
-- **Other venues, all empty:**
-  - arXiv API under several phrasings.
-  - OEIS: no plurality sequence; 1, 3, 4, 6, 8, 9 matches only unrelated entries such as A047206.
-  - MathOverflow and TCS Stack Exchange.
-  - DataCite (Zenodo/figshare).
-  - GitHub code and repo search: the only hit is our own `JoshWright22/tcs-conjectures`.
-  - solved-conjectures: code search on main and file names on main and research.
-  - formal-conjectures at the pinned checkout: no "plurality" file.
-- **Not checked:**
-  - Full text of Aigner's "Two Colors and More" and "Variants of the majority problem" (DAM 2004); ScienceDirect and Springer blocked plain downloads, and the pace check allowed 0 sub-agents, so I could not use the fetch agent.
-  - Google Scholar "cited by", DBLP, ECCC, Open Problem Garden, erdosproblems.com, Mathlib.
-  - formal-conjectures pull requests and history.
-  - Omega Institute tracker and Principia Math.
+One gap: I could not read the body of Aigner's survey "Two Colors and More" (2007, paywalled), which is where the conjecture that ⌊5n/3⌋ − 2 is sharp comes from. If that survey lists verified small cases, they would overlap; nothing that cites it suggests it does.
+
+- **Source paper:** it gives only the general bounds 3⌊n/2⌋ − 2 ≤ L3(n) ≤ ⌊5n/3⌋ − 2 and names closing the gap as its first open problem. It has no small-n table or computer search.
+- **Later literature:** Gerbner–Lenger–Vizer (arXiv 1708.05864) says the pairwise-comparison problem "is still unsolved" and only cites the conjecture. The Semantic Scholar "cited by" list (23 papers) has no title on exact small values for this model. Of those, I opened Gerbner–Katona–Pálvölgyi–Patkós and Chung–Graham–Mao–Yao and found nothing there.
+- **Not fully read:** the Dvořák et al. text extracted badly, and Alonso–Reingold "Determining plurality" was abstract-only (it treats general c).
+- **OEIS:** the sequence 1, 3, 4, 6, 8, 9, 11, 13, 14 matches only unrelated Beatty-type sequences.
+- **AI-era venues:** DataCite (Zenodo/figshare) returned nothing relevant. GitHub code search finds only our own repo (JoshWright22/tcs-conjectures). The solved-conjectures repo (main and research branches) and formal-conjectures (code, issues, PRs, local checkout) have no plurality entry.
+- **Not checked:** arXiv's API returned no results for my two queries, so arXiv coverage rests on web search and the citation list. I did not separately query erdosproblems.com, MathOverflow, TCS Stack Exchange, Open Problem Garden, ECCC, DBLP, Mathlib, Ideosphere, the Omega Institute tracker or Principia Math; the general web searches surfaced nothing from them.
 
 ```json
-{"known": false, "where": "", "note": "No source found stating exact L_3(n) for n=5,6,7 (or any lower bound above 3*floor(n/2)-2). Later papers read (arXiv 1708.05864, 1203.1398, Chung-Graham-Mao-Yao, Wiener's Emlektabla problem note) quote only the 2005 bounds and call the problem unsolved, with the upper bound conjectured sharp by Aigner. n=2,4 already follow from the source's bounds coinciding and n=3 is trivial, so the new part is n=5,6,7 (lower bounds 6,8,9 vs. 4,7,7). Caveat: could not read the full text of Aigner's 'Two Colors and More' (Springer 2007, doi 10.1007/978-3-540-32777-6_1) or 'Variants of the majority problem' (DAM 2004); the conjecture originates there and small cases might be mentioned. Checked with nothing found: Semantic Scholar citations (titles), arXiv API, OEIS, MathOverflow/cstheory, DataCite, GitHub code/repo search, solved-conjectures (main code search, main+research file names), pinned formal-conjectures checkout. Not checked: Google Scholar, DBLP, ECCC, Open Problem Garden, erdosproblems.com, Mathlib, formal-conjectures PRs/history, Omega Institute tracker, Principia Math. Label the result as small-case verification of Aigner's conjecture, not a resolution."}
+{"known": false, "where": "", "note": "No prior publication of exact L3(n) for n=5,6,7 found. Source paper gives only 3⌊n/2⌋−2 ≤ L3(n) ≤ ⌊5n/3⌋−2 (which already fixes n=2,4; n=3 is elementary) and lists the gap as open; Gerbner–Lenger–Vizer (arXiv 1708.05864) calls the pairwise model 'still unsolved' and attributes the sharpness conjecture to Aigner's survey 'Two Colors and More' (2007). Nothing in Semantic Scholar citing titles, OEIS, DataCite/Zenodo, GitHub (only our own repo), solved-conjectures (main+research) or formal-conjectures. Caveats: Aigner's 2007 survey body is paywalled and was not read, so a remark there on verified small cases cannot be excluded; arXiv API queries returned nothing, and erdosproblems.com, MathOverflow/TCS SE, Open Problem Garden, ECCC, DBLP, Mathlib, Ideosphere, Omega tracker and Principia Math were covered only by general web search. Honest framing: new exact values for n=5,6,7 confirming the conjectured sharpness of the upper bound in small cases; n=2,3,4 are not new."}
 ```
