@@ -1,6 +1,6 @@
 # WOWII Conj. 84: tree(G) ≥ 2·rad(G)/δ(G)
 
-**Status:** partial · **Source:** Graffiti WOWII · **Field:** graph theory
+**Status:** prior work found (our Lean partial result is not counted as new) · **Source:** Graffiti WOWII · **Field:** graph theory
 
 > **Note:** a later search found this may already be known: https://github.com/GuillaumeBAUD-coder/open-math-agents/pull/3709. Superseded. Based on search-result summaries only (pages not read directly): open-math-agents PR #3709 (merged 2026-11-27, accepted by that repo's Lean checker, statement review pending) targets the full formal-conjectures statement conjecture84; PR #7549 there covers the delta=1 case we left open. Independently, Gebendorfer's written proof (formal-conjectures issue #7663, dated 2026-10-28) shows tree(G) >= 2 rad(G) for graphs with a cut vertex, which covers delta=1. Our easy cases (delta>=2, small radius) are also already in Lean in boss-da-bot/open-math and ramankrishna/verified-algorithms, and delta>=2 follows from Erdos-Saks-Sos 1986. WOWII and formal-conjectures still tag it open; nothing peer-reviewed. Not queried directly: DataCite, GitHub code search, solved-conjectures repo, Omega tracker, Principia Math, Mathlib.
 

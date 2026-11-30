@@ -103,6 +103,7 @@ function StartRound($useFF) {
 $jobs = @()
 $idle = 0
 $scoutTry = (Get-Date).AddHours(-1)
+$script:progressAt = Get-Date
 $scoutProc = $null
 # Scout (Josh 11/29: "keep working with fable to find something keep looking online for better ways or ideas"):
 # every 30 min the loop offers scout.py a turn; it runs Fable at most every 6 h and only when the pace allows
@@ -117,6 +118,11 @@ function Running { @($jobs | Where-Object { $_.State -eq 'Running' }).Count }
 while ((LoopOn) -and (((Get-Date) - $started).TotalMinutes -lt 180)) {
     CheckWatchdog
     MaybeScout
+    # README progress at least hourly (Josh 11/29: "update readme regularly so I can look at progress")
+    if (((Get-Date) - $script:progressAt).TotalMinutes -ge 60) {
+        $script:progressAt = Get-Date
+        & py -3.12 scripts\site_gen.py --commit *>&1 | Out-File -Append -Encoding utf8 $log
+    }
     # collect finished rounds
     foreach ($j in @($jobs | Where-Object { $_.State -ne 'Running' })) {
         $r = Receive-Job $j -ErrorAction SilentlyContinue | Select-Object -Last 1

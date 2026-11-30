@@ -650,10 +650,18 @@ def finish(R, writer, rep, openinfo, best, tried_txt):
             add_history(f"- {today} {row['problem']}: Lean proof by {models.PANEL[writer]['label']} "
                         "rejected by the independent statement review")
             keep = False
+        elif novelty.get("known"):
+            # prior work found (or claimed and not yet ruled out): never published as a discovery (Fable research:
+            # solved-conjectures withdrew 24 results this way). The folder keeps the proof and the evidence.
+            write_result(R, "prior work found", writer, rep, faithful, openinfo, novelty, best)
+            update_row(row["problem"], status="prior work found", models_tried=tried_txt,
+                       notes=f"[details](results/{R.slug}/) our Lean {label} result; prior work: {novelty.get('where', '')}"[:300])
+            add_history(f"- {today} {row['problem']}: Lean-verified {label} result by {models.PANEL[writer]['label']}, "
+                        f"not counted: prior work found ({novelty.get('where', '')}).")
+            label, keep = "prior work found", True
         else:
             write_result(R, label, writer, rep, faithful, openinfo, novelty, best)
-            update_row(row["problem"], status=label + (" (maybe known)" if novelty.get("known") else ""),
-                       models_tried=tried_txt,
+            update_row(row["problem"], status=label, models_tried=tried_txt,
                        notes=f"[result](results/{R.slug}/) {faithful.get('describe', '')}"[:300])
             add_history(f"- {today} {row['problem']}: **{label}**. {faithful.get('describe', '')[:200]} "
                         f"Lean proof: {models.PANEL[writer]['label']}; statement review: {models.PANEL[by]['label']}.")

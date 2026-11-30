@@ -41,6 +41,24 @@ def readme_table(rs):
     return "\n".join(out) + "\n"
 
 
+def progress(rs):
+    """Josh 11/29: "update readme regularly so I can look at progress"."""
+    import datetime as dt
+    hist = (REPO / "HISTORY.md").read_text(encoding="utf-8") if (REPO / "HISTORY.md").exists() else ""
+    events = [l for l in hist.splitlines() if l.startswith("- ")]
+    count = lambda *ks: sum(1 for r in rs if r["status"].startswith(ks))  # noqa: E731
+    working = [r["problem"] for r in rs if r["status"].startswith("working")]
+    out = [f"*Updated {dt.datetime.now():%Y-%m-%d %H:%M} (Arizona time) by the loop.*", "",
+           f"- **Results:** {count('verified', 'counterexample')} verified or counterexample, {count('partial')} partial",
+           f"- **Not counted:** {count('prior work found')} where prior work turned up, {count('skip')} already solved "
+           f"before we started, {count('failed', 'parked')} attempts without a verified result",
+           f"- **Queue:** {count('queued')} problems waiting, {count('needs review')} awaiting an independent review",
+           f"- **Working on now:** {'; '.join(working) if working else 'nothing at this moment'}",
+           "", "Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):", ""]
+    out += events[:8] or ["- none yet"]
+    return "\n".join(out) + "\n"
+
+
 def build():
     rs = rows()
     readme = REPO / "README.md"
@@ -50,6 +68,11 @@ def build():
         text = re.sub(r"<!-- RESULTS START -->.*?<!-- RESULTS END -->", lambda _: block, text, flags=re.S)
     else:
         text = text.rstrip() + "\n\n## Results\n\n" + block + "\n"
+    pblock = "<!-- PROGRESS START -->\n" + progress(rs) + "<!-- PROGRESS END -->"
+    if "<!-- PROGRESS START -->" in text:
+        text = re.sub(r"<!-- PROGRESS START -->.*?<!-- PROGRESS END -->", lambda _: pblock, text, flags=re.S)
+    else:
+        text = text.replace("## Verification", "## Progress\n\n" + pblock + "\n\n## Verification", 1)
     readme.write_text(text, encoding="utf-8")
 
     data = [{"rank": r["rank"], "problem": r["problem"], "source": r["source"], "field": r["field"],
@@ -97,5 +120,19 @@ q.oninput=draw;k.onchange=draw;draw();
 """
 
 if __name__ == "__main__":
-    build()
-    print("README.md and docs/index.html rebuilt")
+    if "--commit" in sys.argv:
+        # the loop's hourly progress update: rebuild under the repo lock and push only if something changed
+        import subprocess
+        import round as rnd  # noqa: E402
+        with rnd.Lock():
+            build()
+            if subprocess.run(["git", "diff", "--quiet", "--", "README.md", "docs"], cwd=REPO).returncode:
+                subprocess.run(["git", "add", "--", "README.md", "docs"], cwd=REPO)
+                subprocess.run(["git", "commit", "-q", "-m", "Progress update"], cwd=REPO)
+                subprocess.run(["git", "push", "-q", "origin", "HEAD"], cwd=REPO)
+                print("progress pushed")
+            else:
+                print("no change")
+    else:
+        build()
+        print("README.md and docs/index.html rebuilt")
