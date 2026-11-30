@@ -2,6 +2,7 @@
 
 One line per round, newest first.
 
+- 2026-11-29 Avoiding threshold of synchronizing automata: always at most 2n−2? (Conj. 2): no verified result (Claude Fable 5.2, Gemini 4 Hydrogen)
 - 2026-11-29 Scout (Claude Fable 5.2) added 10 problems to TABLE.md
 - 2026-11-29 Greedy superstring: exact worst-case ratio for strings of length 4 and of length 5: skipped before any model call, other AI efforts are on it (4 other repos: Asit-Kumar-Mohapatra/Design-and-Analysis-of-Algorithm-DAA-Assignments-2026, buberlo/veriscs, facebookresearch/atlas-lean, tamnd/algorithm)
 - 2026-11-29 Three-state rendezvous time in synchronizing automata: linear, with worst case ⌊4n/3⌋? (Conj. 11, k = 3): skipped before any model call, other AI efforts are on it (2 other repos: VladimirReshetnikov/ProveIt, elder-plinius/V3R1T4S)
