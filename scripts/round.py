@@ -603,8 +603,19 @@ def run(claude_mode="auto", rank=None, push=True, dry=False):
         write_table(t)
     lease = None
     claude_ok = claude_allowed(claude_mode)
-    if claude_ok and claude_mode == "auto":
-        lease = claim_lease(f"crosscheck:{slug_of(row)}")
+    if claude_mode == "auto":
+        # Josh 11/29: "we are still using gemini instead of fable": a round that finds both Claude slots busy waits for
+        # one (up to 40 min) instead of running on Gemini alone; only a week that is over pace runs without Fable
+        import time as _t
+        for _ in range(40):
+            if claude_ok:
+                lease = claim_lease(f"crosscheck:{slug_of(row)}")
+                if lease:
+                    break
+            if not slots_busy():
+                break
+            _t.sleep(60)
+            claude_ok = claude_allowed(claude_mode)
         claude_ok = lease is not None
     R = Round(row, claude_ok, push)
     R.prev_status = prev_status
@@ -779,6 +790,15 @@ def review_pending(claude_mode="auto", push=True):
         finally:
             release_lease(lease)
     return None
+
+
+def slots_busy():
+    """True when the pace would allow Claude and only the slot cap stops it (worth waiting for)."""
+    try:
+        p = subprocess.run(["py", "-3.12", str(PACE), "--lean"], capture_output=True, text=True, timeout=60)
+        return "slots busy" in p.stdout or '"claude": true' in p.stdout
+    except Exception:
+        return False
 
 
 def claude_allowed(mode):
