@@ -116,16 +116,22 @@ def campaigns(r):
 def pick(t, rank=None):
     if rank is not None:
         return next((r for r in t["rows"] if r["rank"] == str(rank)), None)
-    # deep campaigns first: they are the breakthrough attempts (Josh 11/29)
-    for r in t["rows"]:
-        if r["status"].startswith("deep") and campaigns(r) < 3:
-            return r
     ready = [r for r in t["rows"]
-             if r["status"].startswith("queued") or (r["status"].startswith("failed") and tries(r) < 2)]
-    # Josh 11/30: "popular renown projects that arent being workedd on not just working on small things": rows the
-    # scout marked renown High go first, then Med, then the rest, keeping table order within each group
+             if (r["status"].startswith("deep") and campaigns(r) < 3) or r["status"].startswith("queued")
+             or (r["status"].startswith("failed") and tries(r) < 2)]
+    # Josh 11/30: "rank all the problems it found based on how likely it thinks ai will make a breakthrough":
+    # scripts/rank.py writes the order (AI breakthrough odds x value) into the rank column; lowest rank runs first.
+    # Ties / unranked rows: renown High, then Med (Josh 11/30: "popular renown projects"), then deep campaigns.
     order = {"high": 0, "med": 1}
-    ready.sort(key=lambda r: order.get((re.search(r"renown:\s*(\w+)", r.get("notes", ""), re.I) or [None, ""])[1].lower(), 2))
+
+    def key(r):
+        try:
+            n = int(r.get("rank") or 999)
+        except ValueError:
+            n = 999
+        ren = (re.search(r"renown:\s*(\w+)", r.get("notes", ""), re.I) or [None, ""])[1].lower()
+        return (n, order.get(ren, 2), not r["status"].startswith("deep"))
+    ready.sort(key=key)
     return ready[0] if ready else None
 
 

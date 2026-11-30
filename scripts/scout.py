@@ -161,6 +161,9 @@ def main(force=False, focus=""):
                 R = type("R", (), {"slug": "scout", "lean_path": rnd.REPO / "x", "push": True, "log": staticmethod(print)})()
                 rnd.commit(R, f"Scout: {n} new candidate problems")
         print(json.dumps({"ok": r.ok, "added": n, "summary": j.get("summary", ""), "changed": j.get("changed_scripts", "")}))
+        if n:  # new problems: re-rank the whole queue by AI breakthrough odds x value (Josh 11/30)
+            import rank
+            rank.rank()
     finally:
         rnd.release_lease(lease)
 
