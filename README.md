@@ -19,15 +19,16 @@ No results yet. The loop is working through [TABLE.md](TABLE.md).
 ## Progress
 
 <!-- PROGRESS START -->
-*Updated 2026-11-29 22:27 (Arizona time) by the loop.*
+*Updated 2026-11-30 00:12 (Arizona time) by the loop.*
 
 - **Results:** 0 verified or counterexample, 0 partial
 - **Not counted:** 2 where prior work turned up, 31 already solved before we started, 1 attempts without a verified result
-- **Queue:** 40 problems waiting, 0 awaiting an independent review
-- **Working on now:** Labeled sample compression of size exactly d for VC dimension d, on small domains; Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2)
+- **Queue:** 40 problems waiting, 1 awaiting an independent review
+- **Working on now:** Labeled sample compression of size exactly d for VC dimension d, on small domains
 
 Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):
 
+- 2026-11-30 Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2): Lean proof by Claude Fable 5.2 verified; independent statement review pending
 - 2026-11-29 Disjoint Golomb rulers: new exact values of H(I,J): no verified result (Claude Fable 5.2)
 - 2026-11-29 Crowd sweep: 27 queued problems skipped because other AI efforts are already working on them (GitHub search; details in crowd.jsonl)
 - 2026-11-29 Degree vs sensitivity exponent: improve log₃6 ≈ 1.631 (upper limit 2): no verified result (Claude Fable 5.2, Gemini 4 Hydrogen)
@@ -35,7 +36,6 @@ Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):
 - 2026-11-29 Fourier min-entropy/influence constant: a Boolean function with ratio above 128/45: skipped, already settled (https://arxiv.org/abs/2212.07713)
 - 2026-11-29 Avoiding threshold of synchronizing automata: always at most 2n−2? (Conj. 2): no verified result (Claude Fable 5.2, Gemini 4 Hydrogen)
 - 2026-11-29 Scout (Claude Fable 5.2) added 10 problems to TABLE.md
-- 2026-11-29 Greedy superstring: exact worst-case ratio for strings of length 4 and of length 5: skipped before any model call, other AI efforts are on it (4 other repos: Asit-Kumar-Mohapatra/Design-and-Analysis-of-Algorithm-DAA-Assignments-2026, buberlo/veriscs, facebookresearch/atlas-lean, tamnd/algorithm)
 <!-- PROGRESS END -->
 
 ## Verification
