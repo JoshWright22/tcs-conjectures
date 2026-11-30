@@ -14,3 +14,10 @@ Short, reusable notes from earlier rounds. Every round reads the end of this fil
 - The automatic dossier can miss the frontier Lean repo entirely (here exusiaiwei/degree-sensitivity-lean); search GitHub for the problem's distinctive terms before picking a claim.
 - Before formalizing a small-case witness for a Tao optimization-constant problem, search GitHub for an existing Lean repo on that constant; the automatic dossier's keyword query can miss it (here exusiaiwei/degree-sensitivity-lean and rexmhall09/c37-degree7-sensitivity22).
 - When the chosen sketch proposes no claim, do not write a Lean file restating an already-formalized result as 'CLAIM: partial'; report kind none instead.
+
+## 2026-11-30 recursive-teaching-dimension
+- For noncomputable ℕ-valued minima defined by sInf, prove `t ≤ f ↔ ∀ witness, t ≤ size` and `f ≤ size` helper lemmas first; sanity examples then reduce to `rw [helper]; revert c; decide` on small Fin types.
+- Anonymous-constructor arguments to `Nat.sInf_le` / `le_csInf` can fail with 'expected type could not be determined' when the sInf is hidden behind a def; supply the membership with `show x ∈ {k / ...} from ⟨...⟩` or a named `have` for the Nonempty proof.
+- To glue two copies of a set family, parameterize by two embeddings i j : X ↪ Y with disjoint ranges and prove each block lemma once, then get the other block from `union_comm`; `Finset.subset_map_iff` turns 'U inside a block' into `U = U'.map i` without toLeft/toRight.
+- `decide` handles `Finset.Shatters` and bounded quantifiers over `Finset (Fin 4)` families of about 9 sets in seconds, so vcDim bounds can be proved by `Finset.sup_le` + `mem_shatterer` + `revert U; decide`.
+- On this PC lake is not on PATH in Git Bash; prepend `$HOME/.elan/bin` before calling `lake env lean`.

@@ -21,15 +21,16 @@ Curated by Josh Wright with Claude Fable 5.2, Claude Opus 5.5, GPT-6.2 and Gemin
 ## Progress
 
 <!-- PROGRESS START -->
-*Updated 2026-11-30 08:46 (Arizona time) by the loop.*
+*Updated 2026-11-30 09:14 (Arizona time) by the loop.*
 
 - **Results:** 0 verified or counterexample, 1 partial
-- **Not counted:** 2 where prior work turned up, 31 already solved before we started, 1 attempts without a verified result
+- **Not counted:** 3 where prior work turned up, 31 already solved before we started, 1 attempts without a verified result
 - **Queue:** 38 problems waiting, 0 awaiting an independent review
-- **Working on now:** Recursive teaching dimension: a class with RTD/VCD > 5/3, or VCD = 2 with RTD = 4; Labeled sample compression of size exactly d for VC dimension d, on small domains; Additive squares over 4 or 5 integers: avoidable?; Degree vs sensitivity exponent: improve log₃6 ≈ 1.631 (upper limit 2)
+- **Working on now:** Labeled sample compression of size exactly d for VC dimension d, on small domains; Additive squares over 4 or 5 integers: avoidable?; Degree vs sensitivity exponent: improve log₃6 ≈ 1.631 (upper limit 2)
 
 Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):
 
+- 2026-11-30 Recursive teaching dimension: a class with RTD/VCD > 5/3, or VCD = 2 with RTD = 4: Lean-verified partial result by Claude Fable 5.2, not counted: prior work found (https://jmlr.org/papers/volume15/doliwa14a/doliwa14a.pdf).
 - 2026-11-30 Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2): **partial**. For 2 ≤ n ≤ 7 balls with three colours, the least worst-case number of same/different comparisons needed to find a plurality-colour ball or show there is none is exactly ⌊5n/3⌋ − 2 (1, 3, 4, 6, 8, 9), Lean proof: Claude Fable 5.2; statement review: Gemini 4 Hydrogen + Claude Fable 5.2 (fresh session, no context).
 - 2026-11-30 Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2): **partial**. For 2 ≤ n ≤ 7 balls with three colours, the exact worst-case number of same-colour comparisons needed to find a plurality ball or declare that none exists is ⌊5n/3⌋ − 2 (1, 3, 4, 6, 8, 9), so the Aign Lean proof: Claude Fable 5.2; statement review: Gemini 4 Hydrogen + Claude Fable 5.2 (fresh session, no context).
 - 2026-11-30 Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2): **partial**. For 2 ≤ n ≤ 7 balls coloured with three colours, the minimum worst-case number of pairwise same-colour comparisons needed to find a plurality ball or state that none exists is exactly ⌊5n/3⌋ − 2 (1, 3 Lean proof: Claude Fable 5.2; statement review: Gemini 4 Hydrogen + Claude Fable 5.2 (fresh session, no context).
@@ -37,7 +38,6 @@ Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):
 - 2026-11-29 Disjoint Golomb rulers: new exact values of H(I,J): no verified result (Claude Fable 5.2)
 - 2026-11-29 Crowd sweep: 27 queued problems skipped because other AI efforts are already working on them (GitHub search; details in crowd.jsonl)
 - 2026-11-29 Degree vs sensitivity exponent: improve log₃6 ≈ 1.631 (upper limit 2): no verified result (Claude Fable 5.2, Gemini 4 Hydrogen)
-- 2026-11-29 Karmarkar–Karp differencing on three machines: exact worst-case ratio between 7/6 and 11/9: skipped, already settled (https://doi.org/10.5281/zenodo.24635374)
 <!-- PROGRESS END -->
 
 ## Verification

@@ -8,6 +8,7 @@ Every problem this repository has worked on, with what was found. Generated from
 
 ## Prior work found (not counted as new results)
 
+- [Recursive teaching dimension: a class with RTD/VCD > 5/3, or VCD = 2 with RTD = 4](results/recursive-teaching-dimension/) · [details](results/recursive-teaching-dimension/) our Lean partial result; prior work: https://jmlr.org/papers/volume15/doliwa14a/doliwa14a.pdf
 - [No-clash teaching dimension: is NCTD(C) ≤ VCD(C) for all finite classes?](TABLE.md) · Ideosphere nct-vcd-census (Sept 2026, https://ideosphere.ai/papers/nct-vcd-census): exhaustive census of all classes on 5 points (NCTD ≤ VCD), Warmuth class refutes Lemma 2 of the withdrawn Liu–Li proof (arXiv 2603.23561
 - [WOWII Conj. 84: tree(G) ≥ 2·rad(G)/δ(G)](results/wowii-conj-84/) · [details](results/wowii-conj-84/) our Lean partial (δ≥2, rad≤3, diam≥2rad−1); prior work: open-math-agents PR #3709 claims the full conjecture in Lean (11/27); easy cases already in other Lean repos
 

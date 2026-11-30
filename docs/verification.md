@@ -11,6 +11,13 @@ py -3.12 scripts/verify.py LeanConjectures/PluralityProblemWithThreeColours.lean
 ```
 Records: [proof](../results/plurality-problem-with-three-colours/PROOF.md) · [reviews](../results/plurality-problem-with-three-colours/REVIEW.md) · [prior-art audit](../results/plurality-problem-with-three-colours/PRIOR_AUDIT.md)
 
+## Recursive teaching dimension: a class with RTD/VCD > 5/3, or VCD = 2 with RTD = 4
+
+```sh
+py -3.12 scripts/verify.py LeanConjectures/RecursiveTeachingDimension.lean
+```
+Records: [proof](../results/recursive-teaching-dimension/PROOF.md) · [reviews](../results/recursive-teaching-dimension/REVIEW.md) · [prior-art audit](../results/recursive-teaching-dimension/PRIOR_AUDIT.md)
+
 ## WOWII Conj. 84: tree(G) ≥ 2·rad(G)/δ(G)
 
 ```sh
