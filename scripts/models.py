@@ -115,7 +115,8 @@ def send(thread, message, timeout_min=30, log=None, name="claude"):
     """Next turn in an existing T3 thread."""
     t0 = time.time()
     try:
-        p = subprocess.run([str(T3), "thread", "send", thread, "-", "--wait", "--json"], input=WORKER_NOTE + message,
+        p = subprocess.run([str(T3), "thread", "send", thread, "-", "--wait", "--json"],
+                           input=WORKER_NOTE + spill(message, f"followup-{name}"),
                            capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO, env=env(),
                            timeout=timeout_min * 60)
         j = json.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {}
@@ -131,12 +132,29 @@ def send(thread, message, timeout_min=30, log=None, name="claude"):
     return r
 
 
+T3_MAX = 100_000  # T3 refuses a message over 120,000 chars (11/30: a 209 KB Lean file made every review fail in 0 s)
+
+
+def spill(prompt, title):
+    """A prompt too long for one T3 message goes to a file in the repo; the message tells the worker to read it."""
+    if len(prompt) <= T3_MAX:
+        return prompt
+    d = REPO / "work" / "prompts"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / (re.sub(r"[^\w.-]+", "-", title)[:80] + time.strftime("-%Y%m%d-%H%M%S") + ".md")
+    f.write_text(prompt, encoding="utf-8")
+    rel = f.relative_to(REPO).as_posix()
+    return (f"Your full task is too long for one message, so it is saved in the repo at `{rel}` "
+            f"({len(prompt):,} characters). Read that whole file first (in chunks if needed) and do exactly the task it "
+            f"describes, ending with the JSON it asks for.\n\nFirst part of the task:\n\n{prompt[:4000]}")
+
+
 def _call(name, prompt, title, timeout_min=30, max_turns=60, log=None, git=False, _headless=False):
     spec = PANEL[name]
     t0 = time.time()
     thread = None
     if spec["kind"] == "t3" and not _headless:
-        prompt = WORKER_NOTE + prompt
+        prompt = WORKER_NOTE + spill(prompt, title)
     try:
         if _headless:
             cmd = ["claude", "-p", "--model", CLAUDE_MODEL, "--max-turns", str(max_turns),
@@ -160,6 +178,8 @@ def _call(name, prompt, title, timeout_min=30, max_turns=60, log=None, git=False
                 text = j.get("reply") or j.get("error") or text
             except (ValueError, IndexError):
                 text = (text + "\n" + p.stderr.strip()).strip()
+            if not ok and not text.strip():  # an empty stdout used to hide T3's refusal (11/30)
+                text = f"t3 exit {p.returncode}: {p.stderr.strip()[-2000:]}"
     except subprocess.TimeoutExpired:
         ok, text = False, f"timed out after {timeout_min} min"
     except OSError as e:

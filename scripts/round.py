@@ -887,6 +887,10 @@ def finish(R, writer, rep, openinfo, best, tried_txt):
     faithful, by = phase_faithful(R, writer, rep)
     if not by:
         # nobody but the writer could review (other plans out of usage, no Claude slot): hold it, never fail it
+        if row["status"].startswith("needs review"):
+            # already held: no new history line or commit (11/30: 227 identical commits in one morning)
+            R.log("review still pending: no reviewer answered")
+            return {"result": "needs review", "slug": R.slug, "writer": writer, "repeat": True}
         with Lock():
             update_row(row["problem"], status="needs review", models_tried=tried_txt,
                        notes=f"Lean-verified by {writer}; waiting for an independent statement review "
