@@ -121,6 +121,8 @@ def module_of(slug):
 
 
 def fc_file(row):
+    if not row["Lean statement"].strip().startswith("FC"):
+        return None  # "ours (reuse FC ... helpers)" is not an FC statement
     m = re.search(r"`([^`]+\.lean)`", row["Lean statement"])
     return FC / "FormalConjectures" / m.group(1) if m else None
 
@@ -225,7 +227,7 @@ class Lock:
 def claim_lease(who):
     """One Claude slot in Josh's shared pace leases for the length of a round; None when none is free."""
     try:
-        p = subprocess.run(["py", "-3.12", str(PACE), "--check", "--claim", who, "--ttl", "12600"],
+        p = subprocess.run(["py", "-3.12", str(PACE), "--lean-claim", who, "12600"],
                            capture_output=True, text=True, timeout=60)
         m = re.search(r"claimed lease:(\w+)", p.stdout)
         return m.group(1) if m else None
@@ -275,8 +277,8 @@ def phase_open(R):
     r = R.first_ok(["claude", "gemini", "gpt"], "open", prompt, timeout_min=20, max_turns=30)
     j = models.extract_json(r.text) if r else None
     if not j:
-        R.log("open check: no usable answer; treating as open with no sources")
-        return {"open": True, "sources": [], "note": "open check failed", "partial_known": ""}
+        R.log("open check: no usable answer; the round stops and the row goes back to the queue")
+        return {"open": None, "sources": [], "note": "open check failed", "partial_known": ""}
     j["sources"] = [u for u in j.get("sources", []) if isinstance(u, str) and link_alive(u)]
     R.log(f"open check: open={j.get('open')} live sources={len(j['sources'])} {j.get('note', '')}")
     return j
@@ -322,7 +324,7 @@ def phase_crosscheck(R, sketches):
                 except (TypeError, ValueError):
                     pass
         plans[voter] = j.get("plan", "")
-        if j.get("best") in score:
+        if j.get("best") in score and j.get("best") != voter:  # no bonus for picking your own sketch
             score[j["best"]] += 6 if voter == "claude" else 3  # Fable leads the research: its pick counts double
     best = max(score, key=score.get)
     R.log(f"crosscheck scores: {score} -> {best}")
@@ -400,7 +402,7 @@ def phase_novelty(R, describe):
     r = R.first_ok(["claude", "gemini", "gpt"], "novelty", R.context() + task, timeout_min=20, max_turns=30)
     j = (models.extract_json(r.text) if r else None) or {}
     if j.get("known") and j.get("where") and not link_alive(j["where"]):
-        j["known"], j["note"] = False, f"claimed prior work link did not load: {j['where']}"
+        j["known"], j["note"] = "unconfirmed", f"claimed prior work link did not load: {j['where']}"
     return j
 
 
@@ -479,7 +481,8 @@ def commit(R, msg, keep_lean=False):
     if keep_lean:
         paths.append(R.lean_path.relative_to(REPO).as_posix())
     git("add", "--", *[p for p in paths if (REPO / p).exists()])
-    c = git("commit", "-m", msg + "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>")
+    trailer = "Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>" if "claude" in getattr(R, "did", {}) else ""
+    c = git("commit", "-m", msg + ("\n\n" + trailer if trailer else ""))
     R.log(f"commit: {c.stdout.strip().splitlines()[0] if c.stdout.strip() else c.stderr.strip()[:200]}")
     if R.push:
         p = git("push", "origin", "HEAD")
@@ -532,6 +535,7 @@ def run(claude_mode="auto", rank=None, push=True, dry=False):
         lease = claim_lease(f"crosscheck:{slug_of(row)}")
         claude_ok = lease is not None
     R = Round(row, claude_ok, push)
+    R.prev_status = prev_status
     try:
         return _run(R, prev_status)
     except Exception as e:  # never leave a row stuck on "working"
@@ -558,6 +562,11 @@ def _run(R, prev_status):
             commit(R, f"Skip {R.slug}: already settled")
         return {"result": "skip", "slug": R.slug}
 
+    if openinfo.get("open") is None or len(openinfo.get("sources") or []) < 2:
+        R.log("open check gave fewer than two live sources: back to the queue")
+        with Lock():
+            update_row(row["problem"], status=prev_status)
+        return {"result": "requeued", "slug": R.slug}
     sketches = phase_sketch(R, openinfo)
     best, plans = phase_crosscheck(R, sketches)
     # Fable leads the Lean work when the pace allows it; otherwise the author of the winning plan does
@@ -622,7 +631,8 @@ def finish(R, writer, rep, openinfo, best, tried_txt):
     novelty = phase_novelty(R, faithful.get("describe", "")) if label != "not verified" else {}
     with Lock():
         if label == "not verified":
-            update_row(row["problem"], status=f"failed ({tries(row) + 1} tries)", models_tried=tried_txt,
+            n = tries({"status": getattr(R, "prev_status", "")}) + 1
+            update_row(row["problem"], status="parked" if n >= 2 else f"failed ({n} tries)", models_tried=tried_txt,
                        notes=f"Lean checked, statement review objected: {faithful.get('issues', '')}"[:300])
             add_history(f"- {today} {row['problem']}: Lean proof by {models.PANEL[writer]['label']} "
                         "rejected by the independent statement review")

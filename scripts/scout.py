@@ -22,7 +22,7 @@ import models  # noqa: E402
 import round as rnd  # noqa: E402
 
 STAMP = rnd.STATE / "scout-last.json"
-EVERY_H = 6
+EVERY_H = 24  # rounds come first for Fable; their own open and novelty checks already search online
 
 
 def due():
