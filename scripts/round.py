@@ -146,7 +146,7 @@ class Round:
         self.fc = fc_file(row)
         self.fc_text = self.fc.read_text(encoding="utf-8") if self.fc and self.fc.exists() else ""
         self.fc_mod = fc_module(self.fc) if self.fc and self.fc.exists() else None
-        self.panel = [m for m in ("claude", "gpt", "gemini") if m != "claude" or claude_ok]
+        self.panel = [m for m in ("claude", "gpt", "gemini") if (m != "claude" or claude_ok) and models.available(m)]
         self.did = {}  # model -> list of roles
         self.notes = []
 

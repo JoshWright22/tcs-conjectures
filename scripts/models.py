@@ -27,6 +27,28 @@ CLAUDE_TOOLS = ",".join([
 ])
 
 
+import re  # noqa: E402
+
+# A model that says its plan is used up is skipped for COOLDOWN_H hours (11/29: GPT hit "Your ChatGPT usage limit
+# was reached" after parallel research threads; every later call would fail the same way)
+LIMIT_RE = re.compile(r"usage limit|rate limit|quota|out of (?:capacity|credits)|limit (?:was )?reached|try again later", re.I)
+COOLDOWN_H = 3
+STATE = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "crosscheck"
+
+
+def set_cooldown(name, why=""):
+    STATE.mkdir(parents=True, exist_ok=True)
+    (STATE / f"cooldown-{name}.json").write_text(json.dumps({"t": time.time(), "why": why[:300]}), encoding="utf-8")
+
+
+def available(name):
+    f = STATE / f"cooldown-{name}.json"
+    try:
+        return time.time() - json.loads(f.read_text(encoding="utf-8"))["t"] > COOLDOWN_H * 3600
+    except (OSError, ValueError, KeyError):
+        return True
+
+
 @dataclass
 class Reply:
     model: str
@@ -76,6 +98,8 @@ def call(name, prompt, title, timeout_min=30, max_turns=60, log=None):
         ok, text = False, f"timed out after {timeout_min} min"
     except OSError as e:
         ok, text = False, f"could not start: {e}"
+    if not ok and LIMIT_RE.search(text or ""):
+        set_cooldown(name, text)
     r = Reply(name, ok, text, round(time.time() - t0, 1))
     if log:
         log(f"{name}: {'ok' if ok else 'FAILED'} in {r.seconds:.0f}s ({len(text)} chars)")

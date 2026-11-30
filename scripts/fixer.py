@@ -83,7 +83,7 @@ def main(path, kind=None):
         rec["action"] = "skipped: a repair ran within the hour"
     else:
         order = ["gpt"] + (["claude"] if claude_ok() else []) + ["gemini"]
-        for m in order:
+        for m in [x for x in order if models.available(x)]:
             r = models.call(m, brief(kind, text), f"loop repair ({kind})", timeout_min=40, max_turns=60)
             if r.ok:
                 rec.update({"by": m, "reply": (models.extract_json(r.text) or {"raw": r.text[-400:]})})
