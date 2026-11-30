@@ -2,7 +2,7 @@
 
 Proofs, counterexamples, and partial results on open problems in theoretical computer science, learning theory, algorithmic game theory, and the combinatorics behind them. Includes Lean 4 formalizations and reproducible verification code.
 
-Each problem is worked independently by Claude Fable 5.2, GPT-6.2 and Gemini 4. The models then review each other's approaches, the strongest one is formalized, and a model that did not write the proof checks that the Lean statement says what we claim.
+Claude Fable 5.2 leads each problem: it checks the problem is still open, finds an approach and writes the Lean proof. Gemini 4 checks the approach before any Lean work starts. When the proof compiles, two reviews compare the Lean statement with the source: one by Gemini 4, and one by a fresh Fable session that sees only the source and the Lean file. GPT-6.2 fills in when another model is out of usage.
 
 Curated by Josh Wright with Claude Fable 5.2, Claude Opus 5.5, GPT-6.2 and Gemini 4.
 

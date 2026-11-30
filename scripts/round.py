@@ -183,6 +183,17 @@ class Round:
                 f"EARLIER ATTEMPTS: {self.row['models tried']}\n\n{stmt}\n"
                 f"Lessons from earlier rounds (LESSONS.md):\n{lessons}\n\n{RULES}\n")
 
+    def lead(self):
+        """Fable leads whenever the pace allows it, else Gemini, else GPT (Josh 11/29)."""
+        return self.panel[0] if self.panel else None
+
+    def checker(self):
+        """Gemini checks the lead (else GPT); never the lead itself."""
+        for m in ("gemini", "gpt"):
+            if m in self.panel and m != self.lead() and models.available(m):
+                return m
+        return None
+
     def first_ok(self, order, role, prompt, **kw):
         for m in order:
             if m in self.panel:
@@ -274,7 +285,7 @@ def phase_open(R):
               "real URLs that you actually opened. End your reply with one JSON object: "
               '{"open": true|false, "solved_by": "<who/where or empty>", "sources": ["url1", "url2"], '
               '"partial_known": "<known special cases, one line>", "note": "<one line>"}')
-    r = R.first_ok(["claude", "gemini", "gpt"], "open", prompt, timeout_min=20, max_turns=30)
+    r = R.first_ok(["claude", "gpt", "gemini"], "open", prompt, timeout_min=20, max_turns=30)
     j = models.extract_json(r.text) if r else None
     if not j:
         R.log("open check: no usable answer; the round stops and the row goes back to the queue")
@@ -299,8 +310,8 @@ def phase_sketch(R, openinfo):
             "nothing notable is in reach. Then end your reply with one JSON object: "
             '{"claim": "...", "kind": "full|counterexample|partial", "confidence": "Low|Med|High", '
             '"frontier": "<previous best and its URL>", "summary": "<3 lines>"}')
-    prompts = {m: R.context() + task.replace("<yourname>", m) for m in R.panel}
-    return R.parallel("sketch", prompts, timeout_min=40, max_turns=60)
+    lead = R.lead()
+    return {lead: R.ask(lead, "sketch", R.context() + task.replace("<yourname>", lead), timeout_min=40, max_turns=80)}
 
 
 def phase_crosscheck(R, sketches):
@@ -308,8 +319,24 @@ def phase_crosscheck(R, sketches):
     if not good:
         return None, {}
     if len(good) == 1:
+        # one lead sketch: the checker (Gemini, else GPT) critiques it; the lead then formalizes with the critique
         m = next(iter(good))
-        return m, {m: "only sketch"}
+        checker = R.checker()
+        if not checker:
+            return m, {}
+        task = ("\nTASK (check the lead's plan): Below is a sketch by another model. Find gaps, false steps, overclaims, "
+                "wrong readings of the statement, and any sign the result is already known. Check small cases yourself "
+                "if useful. Be concrete: quote the first false step. End with one JSON object: "
+                '{"verdict": "sound|fixable|fatal", "fatal_flaw": "<quote or empty>", '
+                '"plan": "<the concrete plan for the Lean proof, fixing the gaps you found>"}\n\n### Sketch\n'
+                + good[m][-8000:])
+        r = R.ask(checker, "check", R.context() + task, timeout_min=25, max_turns=40)
+        j = (models.extract_json(r.text) if r.ok else None) or {}
+        R.log(f"check by {checker}: {j.get('verdict', 'no answer')} {str(j.get('fatal_flaw', ''))[:120]}")
+        if j.get("verdict") == "fatal":
+            R.notes.append(f"plan rejected by {checker}: {str(j.get('fatal_flaw', ''))[:200]}")
+            return None, {}
+        return m, ({checker: f"{j.get('plan', '')} (flaws to fix: {j.get('fatal_flaw', '')})"} if j else {})
     listing = "\n\n".join(f"### Sketch by {m}\n{t[-7000:]}" for m, t in good.items())
     task = ("\nTASK (crosscheck): Below are independent sketches by different models. Critique each one: find gaps, "
             "false steps, overclaims and wrong readings of the Lean statement; check small cases yourself if useful. "
@@ -388,7 +415,6 @@ def phase_formalize(R, best, sketches, plans, lead_order):
 
 def phase_faithful(R, writer, rep):
     claims = rep["claims"]
-    reviewers = [m for m in ("claude", "gemini", "gpt") if m in R.panel and m != writer and models.available(m)]
     task = (f"\nTASK (independent statement review): You did not write this proof. Below is the Lean file. Using only "
             "the original problem (above) and this file, check: (1) does each `-- CLAIM` theorem state what its label "
             "says (full = the original problem, negation = its disproof, ours = the authors' own Lean statement of the "
@@ -402,9 +428,36 @@ def phase_faithful(R, writer, rep):
             "(3) a one-sentence plain description of what is proved, suitable for a README. End with one JSON object: "
             '{"faithful": true|false, "label": "verified|partial|counterexample", "describe": "...", "issues": "..."}'
             f"\n\nClaims found by the verifier: {json.dumps(claims)}\n\n```lean\n{R.lean_path.read_text(encoding='utf-8')}\n```")
-    r = R.first_ok(reviewers, "faithful", R.context() + task, timeout_min=25, max_turns=25) if reviewers else None
-    j = (models.extract_json(r.text) if r else None) or {}
-    return j, (r.model if r and j else None)
+    # Two reviews in parallel: the checker (Gemini, else GPT) with the round's context, and a FRESH Fable session
+    # that sees only the source problem and the Lean file, nothing from the round (Josh 11/29: "fable checking again
+    # with no context"). Every review that answers must say faithful; a failed call is no vote, never yes or no.
+    jobs = {}
+    checker = R.checker() if R.checker() != writer else None
+    if checker:
+        jobs[checker] = R.context() + task
+    if "claude" in R.panel:
+        src = (f"SOURCE PROBLEM: {R.row['problem']}\nSOURCE: {R.row['source']}\n"
+               + (f"formal-conjectures statement:\n```lean\n{R.fc_text}\n```\n" if R.fc_text else
+                  "Read the source paper (URL above) for the exact statement.\n"))
+        jobs["claude"] = src + task.replace("(above)", "(the SOURCE above; fetch the paper if needed)")
+    if not jobs:
+        return {}, None
+    with cf.ThreadPoolExecutor(len(jobs)) as ex:
+        futs = {m: ex.submit(R.ask, m, "faithful" if m != "claude" else "faithful-fresh", p, timeout_min=30,
+                             max_turns=40) for m, p in jobs.items()}
+        answers = {m: f.result() for m, f in futs.items()}
+    votes = {m: models.extract_json(r.text) for m, r in answers.items() if r.ok}
+    votes = {m: v for m, v in votes.items() if v}
+    if not votes:
+        return {}, None
+    names = [models.PANEL[m]["label"] + (" (fresh session, no context)" if m == "claude" else "") for m in votes]
+    j = {"faithful": all(v.get("faithful") for v in votes.values()),
+         "label": min((str(v.get("label", "partial")) for v in votes.values()),
+                      key=lambda x: {"partial": 0, "counterexample": 1, "verified": 1}.get(x, 0)),
+         "describe": (votes.get("claude") or next(iter(votes.values()))).get("describe", ""),
+         "issues": " | ".join(f"{models.PANEL[m]['label']}: {v.get('issues', '')}" for m, v in votes.items())}
+    R.log("statement review: " + ", ".join(f"{m}={bool(v.get('faithful'))}" for m, v in votes.items()))
+    return j, " + ".join(names)
 
 
 def phase_novelty(R, describe):
@@ -412,7 +465,7 @@ def phase_novelty(R, describe):
             "source, erdosproblems.com, OEIS, MathOverflow) for whether this exact result is already known or published. "
             + VENUES + " "
             'End with one JSON object: {"known": true|false, "where": "<url or empty>", "note": "..."}')
-    r = R.first_ok(["claude", "gemini", "gpt"], "novelty", R.context() + task, timeout_min=20, max_turns=30)
+    r = R.first_ok(["claude", "gpt", "gemini"], "novelty", R.context() + task, timeout_min=20, max_turns=30)
     j = (models.extract_json(r.text) if r else None) or {}
     if j.get("known") and j.get("where") and not link_alive(j["where"]):
         j["known"], j["note"] = "unconfirmed", f"claimed prior work link did not load: {j['where']}"
@@ -445,7 +498,7 @@ Formal statement: `{R.fc.relative_to(FC).as_posix() if R.fc else 'ours'}` in goo
 ## How it was checked
 
 {checks}
-- Independent statement review ({models.PANEL[faithful.get('_by', writer) or writer]['label'] if faithful.get('_by') else 'model'}): {'faithful' if faithful.get('faithful') else 'issues'}. {faithful.get('issues') or ''}
+- Independent statement review ({faithful.get('_by') or 'model'}): {'faithful' if faithful.get('faithful') else 'issues'}. {faithful.get('issues') or ''}
 
 Reproduce: `lake exe cache get && py -3.12 scripts/verify.py LeanConjectures/{R.lean_path.name}`
 
@@ -583,7 +636,9 @@ def _run(R, prev_status):
     sketches = phase_sketch(R, openinfo)
     best, plans = phase_crosscheck(R, sketches)
     # Fable leads the Lean work when the pace allows it; otherwise the author of the winning plan does
-    lead = ["claude", "gemini", "gpt"] if R.claude_ok else ["gemini", "gpt"]  # Josh 11/29: Fable, then Gemini, then GPT
+    # Fable proves and, if the first try fails, tries again fresh (Josh 11/29: more Fable usage than Gemini);
+    # without Claude the lead is Gemini, then GPT
+    lead = ["claude", "claude"] if R.claude_ok else ["gemini", "gpt"]
     if best in lead and not R.claude_ok:
         lead.remove(best)
         lead.insert(0, best)
@@ -664,7 +719,7 @@ def finish(R, writer, rep, openinfo, best, tried_txt):
             update_row(row["problem"], status=label, models_tried=tried_txt,
                        notes=f"[result](results/{R.slug}/) {faithful.get('describe', '')}"[:300])
             add_history(f"- {today} {row['problem']}: **{label}**. {faithful.get('describe', '')[:200]} "
-                        f"Lean proof: {models.PANEL[writer]['label']}; statement review: {models.PANEL[by]['label']}.")
+                        f"Lean proof: {models.PANEL[writer]['label']}; statement review: {by}.")
             keep = True
         add_lessons(R)
         commit(R, f"{label}: {R.slug}", keep_lean=keep)
