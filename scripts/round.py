@@ -372,7 +372,7 @@ def phase_formalize(R, best, sketches, plans, lead_order):
 
 def phase_faithful(R, writer, rep):
     claims = rep["claims"]
-    reviewers = [m for m in ("gpt", "gemini", "claude") if m in R.panel and m != writer] or [writer]
+    reviewers = [m for m in ("claude", "gpt", "gemini") if m in R.panel and m != writer and models.available(m)]
     task = (f"\nTASK (independent statement review): You did not write this proof. Below is the Lean file. Using only "
             "the original problem (above) and this file, check: (1) does each `-- CLAIM` theorem state what its label "
             "says (full = the original problem, negation = its disproof, ours = the authors' own Lean statement of the "
@@ -382,8 +382,9 @@ def phase_faithful(R, writer, rep):
             "(3) a one-sentence plain description of what is proved, suitable for a README. End with one JSON object: "
             '{"faithful": true|false, "label": "verified|partial|counterexample", "describe": "...", "issues": "..."}'
             f"\n\nClaims found by the verifier: {json.dumps(claims)}\n\n```lean\n{R.lean_path.read_text(encoding='utf-8')}\n```")
-    r = R.first_ok(reviewers, "faithful", R.context() + task, timeout_min=25, max_turns=25)
-    return (models.extract_json(r.text) if r else None) or {}, (r.model if r else None)
+    r = R.first_ok(reviewers, "faithful", R.context() + task, timeout_min=25, max_turns=25) if reviewers else None
+    j = (models.extract_json(r.text) if r else None) or {}
+    return j, (r.model if r and j else None)
 
 
 def phase_novelty(R, describe):
@@ -503,6 +504,10 @@ def prebuild(R):
 
 
 def run(claude_mode="auto", rank=None, push=True, dry=False):
+    if rank is None and not dry:
+        done = review_pending(claude_mode, push)
+        if done:
+            return done
     with Lock():
         t = read_table()
         row = pick(t, rank)
@@ -561,40 +566,7 @@ def _run(R, prev_status):
     today = dt.date.today().isoformat()
 
     if writer and rep:
-        faithful, by = phase_faithful(R, writer, rep)
-        faithful["_by"] = by
-        kinds = {c["kind"] for c in rep["claims"]}
-        rev = str(faithful.get("label", "partial"))
-        if not faithful.get("faithful"):
-            label = "not verified"
-        elif "negation" in kinds:
-            label = "counterexample"
-        elif "full" in kinds:
-            label = "verified"
-        elif "ours" in kinds and rev in ("verified", "counterexample"):
-            label = rev  # our own statement of the full problem, accepted by the independent review
-        else:
-            label = "partial"
-        novelty = phase_novelty(R, faithful.get("describe", "")) if label != "not verified" else {}
-        with Lock():
-            if label == "not verified":
-                update_row(row["problem"], status=f"failed ({tries(row) + 1} tries)", models_tried=tried_txt,
-                           notes=f"Lean checked, statement review objected: {faithful.get('issues', '')}"[:300])
-                add_history(f"- {today} {row['problem']}: Lean proof by {models.PANEL[writer]['label']} "
-                            "rejected by the independent statement review")
-                keep = False
-            else:
-                write_result(R, label, writer, rep, faithful, openinfo, novelty, best)
-                update_row(row["problem"], status=label + (" (maybe known)" if novelty.get("known") else ""),
-                           models_tried=tried_txt,
-                           notes=f"[result](results/{R.slug}/) {faithful.get('describe', '')}"[:300])
-                add_history(f"- {today} {row['problem']}: **{label}**. {faithful.get('describe', '')[:200]} "
-                            f"Lean proof: {models.PANEL[writer]['label']}; panel: "
-                            f"{', '.join(models.PANEL[m]['label'] for m in tried)}.")
-                keep = True
-            add_lessons(R)
-            commit(R, f"{label}: {R.slug}", keep_lean=keep)
-        return {"result": label, "slug": R.slug, "writer": writer}
+        return finish(R, writer, rep, openinfo, best, tried_txt)
 
     # failed round: record what was tried, push the row down, park it after two failures
     summary = "; ".join(f"{m}: {(models.extract_json(r.text) or {}).get('summary', '')[:90]}"
@@ -612,6 +584,83 @@ def _run(R, prev_status):
         add_lessons(R)
         commit(R, f"Round on {R.slug}: no verified result")
     return {"result": "failed", "slug": R.slug}
+
+
+def finish(R, writer, rep, openinfo, best, tried_txt):
+    """After Lean verified: independent statement review, novelty check, write-up, commit."""
+    row, today = R.row, dt.date.today().isoformat()
+    faithful, by = phase_faithful(R, writer, rep)
+    if not by:
+        # nobody but the writer could review (other plans out of usage, no Claude slot): hold it, never fail it
+        with Lock():
+            update_row(row["problem"], status="needs review", models_tried=tried_txt,
+                       notes=f"Lean-verified by {writer}; waiting for an independent statement review "
+                             f"(LeanConjectures/{R.lean_path.name})")
+            add_history(f"- {today} {row['problem']}: Lean proof by {models.PANEL[writer]['label']} verified; "
+                        "independent statement review pending")
+            add_lessons(R)
+            commit(R, f"Lean-verified, review pending: {R.slug}", keep_lean=True)
+        return {"result": "needs review", "slug": R.slug, "writer": writer}
+    faithful["_by"] = by
+    kinds = {c["kind"] for c in rep["claims"]}
+    rev = str(faithful.get("label", "partial"))
+    if not faithful.get("faithful"):
+        label = "not verified"
+    elif "negation" in kinds:
+        label = "counterexample"
+    elif "full" in kinds:
+        label = "verified"
+    elif "ours" in kinds and rev in ("verified", "counterexample"):
+        label = rev  # our own statement of the full problem, accepted by the independent review
+    else:
+        label = "partial"
+    novelty = phase_novelty(R, faithful.get("describe", "")) if label != "not verified" else {}
+    with Lock():
+        if label == "not verified":
+            update_row(row["problem"], status=f"failed ({tries(row) + 1} tries)", models_tried=tried_txt,
+                       notes=f"Lean checked, statement review objected: {faithful.get('issues', '')}"[:300])
+            add_history(f"- {today} {row['problem']}: Lean proof by {models.PANEL[writer]['label']} "
+                        "rejected by the independent statement review")
+            keep = False
+        else:
+            write_result(R, label, writer, rep, faithful, openinfo, novelty, best)
+            update_row(row["problem"], status=label + (" (maybe known)" if novelty.get("known") else ""),
+                       models_tried=tried_txt,
+                       notes=f"[result](results/{R.slug}/) {faithful.get('describe', '')}"[:300])
+            add_history(f"- {today} {row['problem']}: **{label}**. {faithful.get('describe', '')[:200]} "
+                        f"Lean proof: {models.PANEL[writer]['label']}; statement review: {models.PANEL[by]['label']}.")
+            keep = True
+        add_lessons(R)
+        commit(R, f"{label}: {R.slug}", keep_lean=keep)
+    return {"result": label, "slug": R.slug, "writer": writer}
+
+
+def review_pending(claude_mode="auto", push=True):
+    """Finish a 'needs review' row once an independent reviewer is available. None when there is nothing to do."""
+    t = read_table()
+    rows = [r for r in t["rows"] if r["status"].startswith("needs review")]
+    for row in rows:
+        m = re.search(r"Lean-verified by (\w+)", row["notes"])
+        writer = m.group(1) if m else "gemini"
+        claude_ok = claude_allowed(claude_mode)
+        lease = claim_lease(f"crosscheck-review:{slug_of(row)}") if claude_ok and claude_mode == "auto" else None
+        R = Round(row, claude_ok and (lease is not None or claude_mode == "yes"), push)
+        try:
+            if not [x for x in R.panel if x != writer] or not R.lean_path.exists():
+                continue
+            R.log(f"review start: {row['problem']} (Lean by {writer}) panel={R.panel}")
+            rep = verifier.verify(R.lean_path)
+            if not rep["ok"]:
+                R.log("re-verify failed; leaving it for a normal round")
+                with Lock():
+                    update_row(row["problem"], status="failed (1 tries)", notes="Lean file no longer verifies")
+                    commit(R, f"Review: {R.slug} no longer verifies")
+                return {"result": "failed", "slug": R.slug}
+            return finish(R, writer, rep, {"sources": [], "note": "open check done in the first round"}, writer,
+                          row["models tried"])
+        finally:
+            release_lease(lease)
+    return None
 
 
 def claude_allowed(mode):

@@ -40,5 +40,5 @@ The loop works the top row whose status is `queued`, then re-ranks from what it 
 | 27 | Burning number conjecture | Bonato–Janssen–Roshanbin | graph theory | FC `Paper/BurningNumberConjecture.lean` | Low: known asymptotically, exact bound open | queued |  | special graph classes would be partial |
 | 28 | Latin square of order 11 has a transversal | Wanless survey | combinatorics | FC `Paper/LatinSquare.lean` | Low: Ryser case; exhaustive search out of reach | queued |  |  |
 | 29 | Multiplicative persistence ≤ 11 | arXiv 2110.04263 | number theory | FC `Arxiv/2110.04263/MultiplicativePersistence.lean` | Low: no known approach | queued |  |  |
-| 30 | WOWII Conj. 84: tree(G) ≥ 2·rad(G)/δ(G) | Graffiti WOWII | graph theory | FC `WrittenOnTheWallII/GraphConjecture84.lean` | Med: induced-tree bounds via a BFS path often work; the δ=1 and δ=2 cases may be easy | failed (1 tries) | gemini, gpt | Lean checked, statement review objected: |
+| 30 | WOWII Conj. 84: tree(G) ≥ 2·rad(G)/δ(G) | Graffiti WOWII | graph theory | FC `WrittenOnTheWallII/GraphConjecture84.lean` | Med: induced-tree bounds via a BFS path often work; the δ=1 and δ=2 cases may be easy | needs review | gemini, gpt | Lean-verified by gemini; waiting for an independent statement review (LeanConjectures/WowiiConj84.lean) |
 <!-- TABLE END -->

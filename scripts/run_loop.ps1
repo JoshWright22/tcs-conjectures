@@ -92,9 +92,21 @@ function StartRound($useFF) {
 
 $jobs = @()
 $idle = 0
+$scoutTry = (Get-Date).AddHours(-1)
+$scoutProc = $null
+# Scout (Josh 11/29: "keep working with fable to find something keep looking online for better ways or ideas"):
+# every 30 min the loop offers scout.py a turn; it runs Fable at most every 6 h and only when the pace allows
+function MaybeScout {
+    if (((Get-Date) - $script:scoutTry).TotalMinutes -lt 30) { return }
+    if ($script:scoutProc -and -not $script:scoutProc.HasExited) { return }
+    $script:scoutTry = Get-Date
+    $script:scoutProc = Start-Process -FilePath "py" -ArgumentList @('-3.12', 'scripts\scout.py') -WorkingDirectory $repo -WindowStyle Hidden -PassThru `
+        -RedirectStandardOutput (Join-Path $state "scout-last.out") -RedirectStandardError (Join-Path $state "scout-last.err")
+}
 function Running { @($jobs | Where-Object { $_.State -eq 'Running' }).Count }
 while ((LoopOn) -and (((Get-Date) - $started).TotalMinutes -lt 180)) {
     CheckWatchdog
+    MaybeScout
     # collect finished rounds
     foreach ($j in @($jobs | Where-Object { $_.State -ne 'Running' })) {
         $r = Receive-Job $j -ErrorAction SilentlyContinue | Select-Object -Last 1
