@@ -19,15 +19,17 @@ No results yet. The loop is working through [TABLE.md](TABLE.md).
 ## Progress
 
 <!-- PROGRESS START -->
-*Updated 2026-11-29 19:26 (Arizona time) by the loop.*
+*Updated 2026-11-29 19:56 (Arizona time) by the loop.*
 
 - **Results:** 0 verified or counterexample, 0 partial
-- **Not counted:** 1 where prior work turned up, 0 already solved before we started, 0 attempts without a verified result
-- **Queue:** 65 problems waiting, 0 awaiting an independent review
-- **Working on now:** No-clash teaching dimension: is NCTD(C) ≤ VCD(C) for all finite classes?
+- **Not counted:** 2 where prior work turned up, 1 already solved before we started, 0 attempts without a verified result
+- **Queue:** 63 problems waiting, 0 awaiting an independent review
+- **Working on now:** Avoiding threshold of synchronizing automata: always at most 2n−2? (Conj. 2)
 
 Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):
 
+- 2026-11-29 Three-state rendezvous time in synchronizing automata: linear, with worst case ⌊4n/3⌋? (Conj. 11, k = 3): skipped before any model call, other AI efforts are on it (2 other repos: VladimirReshetnikov/ProveIt, elder-plinius/V3R1T4S)
+- 2026-11-29 No-clash teaching dimension: stopped before any Lean work. Gemini found that Ideosphere (an AI-run journal) already published the 5-point census, the counterexample to the withdrawn proof's Lemma 2, and Lean witnesses (Sept 2026). Fable's plan would have repeated it.
 - 2026-11-29 WOWII Conj. 84: relabelled **prior work found**. Our Lean-verified partial result (Gemini; statement review by Fable) is not counted: the novelty check found a claimed full Lean proof in open-math-agents (PR #3709, 11/27) and our easy cases in other Lean repos.
 - 2026-11-29 WOWII Conj. 84: tree(G) ≥ 2·rad(G)/δ(G): **partial**. For a connected finite simple graph G, the WOWII Conjecture 84 inequality tree(G) ≥ 2·rad(G)/δ(G) is proved in Lean whenever δ(G) ≥ 2, or rad(G) ≤ 3, or diam(G) ≥ 2·rad(G) − 1 (which includes all tree Lean proof: Gemini 4 Hydrogen; statement review: Claude Fable 5.2.
 - 2026-11-29 Scout (Claude Fable 5.2) added 9 problems to TABLE.md
