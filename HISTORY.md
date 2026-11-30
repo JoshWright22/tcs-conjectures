@@ -2,6 +2,7 @@
 
 One line per round, newest first.
 
+- 2026-11-30 Block sensitivity versus sensitivity separation: beat bs = (2/3)s^2 - (1/3)s (Ambainis-Sun), or the exact maximum of bs for s = 3, 4: no verified result (Claude Fable 5.2)
 - 2026-11-30 Plurality problem with three colours: the n = 2..7 exact values were moved out of Results to results/minor/. They came from what is in effect an exhaustive search and settle nothing general (Josh: "im only looking for important results"); the problem is re-queued for a general lower bound above 3⌊n/2⌋ − 2. Queue re-scored for importance: 32 rows skipped as minor, 4 rewritten to the general target.
 - 2026-11-30 Additive squares over 4 or 5 integers: avoidable?: no verified result (Claude Fable 5.2)
 - 2026-11-30 EFX for three agents and nine additive chores: skipped, already settled (https://arxiv.org/abs/2609.10585)

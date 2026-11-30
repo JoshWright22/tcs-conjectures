@@ -6,12 +6,6 @@ Every problem this repository has worked on, with what was found. Generated from
 
 - none yet
 
-## Minor results and stepping stones (not published)
-
-Lean-verified, but judged below the importance bar (a fresh judge scores each result 1-10; 7 is the bar) (Josh: "im only looking for important results"). Kept as evidence toward the general problem, which stays open in the queue.
-
-- [Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2)](results/minor/plurality-problem-with-three-colours/)
-
 ## Prior work found (not counted as new results)
 
 - [Recursive teaching dimension: a class with RTD/VCD > 5/3, or VCD = 2 with RTD = 4](results/recursive-teaching-dimension/) · [details](results/recursive-teaching-dimension/) our Lean partial result; prior work: https://jmlr.org/papers/volume15/doliwa14a/doliwa14a.pdf
