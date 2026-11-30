@@ -68,6 +68,9 @@ crowd.py searches GitHub for the first words of the row name (up to the first ":
 with the problem's distinctive technical term ("Tape merge optimality ...", not "Merging two sorted lists ...", which
 matches every LeetCode repo and gets a good row dropped). Test a row before returning it:
 `py -3.12 -c "import sys; sys.path.insert(0,'scripts'); import crowd; print(crowd.summary(crowd.check({{'problem': '<name>', 'source': '<source>', 'open check': '', 'notes': '', 'Lean statement': 'ours'}})))"`.
+crowd.py only sees the name you give the row, so also search repositories yourself under every name the literature
+uses (11/30: a row named "One-third two-thirds conjecture" passed while two Lean repos sat under "1/3-2/3 conjecture"):
+`gh search repos "<name as papers write it>" --updated ">=<date 90 days ago>" --json fullName,description`.
 To open a source yourself when no fetch tool is available: `curl -s "https://export.arxiv.org/api/query?id_list=<id>"`
 returns the abstract, and `https://en.wikipedia.org/w/index.php?title=<Page>&action=raw` returns page text.
 {("FOCUS FOR THIS RUN: " + focus + chr(10)) if focus else ""}

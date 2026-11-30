@@ -116,7 +116,19 @@ def check(row):
                 repos.add(repo)
                 evidence.append(f"{kind[:-1]} {r['url']} ({r['state']}, {r['updatedAt'][:10]})")
             time.sleep(2)
-    crowded = len(repos) >= CROWDED_REPOS or bool(upstream_prs)
+        if t.startswith("\""):
+            # whole repositories named after the problem (11/30: two Lean repos on the 1/3-2/3 conjecture had no
+            # matching code path, PR or issue and were only visible in a repository search)
+            for r in gh(["search", "repos", q, "--limit", "30", "--updated", f">={since}",
+                         "--json", "fullName,description,updatedAt"]):
+                repo = r["fullName"]
+                text = (repo + " " + (r.get("description") or "")).lower()
+                if repo in (OURS, UPSTREAM) or not re.search(r"lean|proof|conjecture|formal|attempt|open.?problem", text):
+                    continue
+                repos.add(repo)
+                evidence.append(f"repo {repo} ({r['updatedAt'][:10]})")
+            time.sleep(2)
+    crowded =len(repos) >= CROWDED_REPOS or bool(upstream_prs)
     return {"crowded": crowded, "repos": sorted(repos), "upstream_prs": upstream_prs[:5],
             "evidence": evidence[:12], "terms": terms(row)}
 
