@@ -1,0 +1,4 @@
+﻿ref/
+.lake/
+lake-packages/
+*.olean
