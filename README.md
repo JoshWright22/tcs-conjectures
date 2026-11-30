@@ -13,7 +13,9 @@ Curated by Josh Wright with Claude Fable 5.2, Claude Opus 5.5, GPT-6.2 and Gemin
 ✅ Lean-verified · 🟡 partial result (special case or weaker bound), Lean-verified · ⬜ not formalized
 
 <!-- RESULTS START -->
-No results yet. The loop is working through [TABLE.md](TABLE.md).
+| Problem | Lean | Problem | Lean |
+| :--- | :---: | :--- | :---: |
+| **1.** [WOWII Conj. 84: tree(G) ≥ 2·rad(G)/δ(G)](results/wowii-conj-84/) | 🟡 |  |  |
 <!-- RESULTS END -->
 
 ## Verification
