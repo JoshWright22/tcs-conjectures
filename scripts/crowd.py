@@ -63,7 +63,7 @@ def terms(row):
     return uniq
 
 
-WORKY = re.compile(r"(\.lean$|proof|problem|conjecture|solution|result|atlas|sweep|attempt|formal)", re.I)
+WORKY = re.compile(r"(\.lean$|proof|conjecture|atlas|sweep|attempt|formal|open.?problem)", re.I)  # not homework folders
 
 
 def keywords(row):
