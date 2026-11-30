@@ -303,7 +303,8 @@ def phase_open(R):
               "real URLs that you actually opened. End your reply with one JSON object: "
               '{"open": true|false, "solved_by": "<who/where or empty>", "sources": ["url1", "url2"], '
               '"partial_known": "<known special cases, one line>", "note": "<one line>"}')
-    r = R.first_ok(["claude", "gpt", "gemini"], "open", prompt, timeout_min=20, max_turns=30)
+    # kept short so the round's time goes to attempts (Josh 11/30); the novelty re-check runs again only on a result
+    r = R.first_ok(["claude", "gpt", "gemini"], "open", prompt, timeout_min=10, max_turns=15)
     j = models.extract_json(r.text) if r else None
     if not j:
         R.log("open check: no usable answer; the round stops and the row goes back to the queue")
@@ -320,8 +321,15 @@ def phase_sketch(R, openinfo):
             f"{R.work.relative_to(REPO)}/ (create it; first runs under ~15 CPU-minutes, the deep campaign below can run for hours). Write your sketch to "
             f"{R.work.relative_to(REPO)}/sketch-<yourname>.md with: (1) the exact claim, (2) kind: full | counterexample | "
             "partial, (3) the proof or the witness, step by step, (4) the Mathlib facts the Lean proof will need, "
-            "(5) your honest confidence it formalizes in under 2 hours, (6) frontier: the best previously known result "
-            "on this exact question and its URL. Falsify first: before you propose a claim, test it by exact or "
+            "(5) your honest confidence it formalizes in under 2 hours, (6) frontier: the best previously known result, "
+            "taken from the dossier and open-check notes above. "
+            "SPEND YOUR TIME ON ATTEMPTS, NOT RESEARCH (Josh 11/30: \"it needs to spend time trying to find lean solutions "
+            "not cross checking refrences and research all the time instead trying novel ideas\"): the literature check is "
+            "already done, so do not search the web or re-read papers beyond a quick look at the source statement. Try at "
+            "least three genuinely different ideas of your own (a new construction, an exhaustive / SAT / ILP search that "
+            "finds a witness or a new exact value, a new lemma or reduction, a different induction), and start a Lean "
+            f"skeleton in {R.work.relative_to(REPO)}/ early, with the core lemma left as `sorry`, compiling it with "
+            "`lake env lean`, so the claim is shaped by what Lean can check. Falsify first: before you propose a claim, test it by exact or "
             "exhaustive computation on every case small enough to run, and say in the sketch what you ran and what "
             "it showed. A partial result counts only if it is a case the source names as open, a strict extension of "
             "the best known range, a counterexample, or a new exact value of a tabulated quantity; otherwise say that "
@@ -364,7 +372,7 @@ def phase_crosscheck(R, sketches):
                 '{"verdict": "sound|fixable|fatal", "fatal_flaw": "<quote or empty>", '
                 '"plan": "<the concrete plan for the Lean proof, fixing the gaps you found>"}\n\n### Sketch\n'
                 + good[m][-8000:])
-        r = R.ask(checker, "check", R.context() + task, timeout_min=25, max_turns=40)
+        r = R.ask(checker, "check", R.context() + task, timeout_min=12, max_turns=20)
         j = (models.extract_json(r.text) if r.ok else None) or {}
         R.log(f"check by {checker}: {j.get('verdict', 'no answer')} {str(j.get('fatal_flaw', ''))[:120]}")
         if j.get("verdict") == "fatal":
