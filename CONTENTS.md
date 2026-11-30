@@ -4,7 +4,7 @@ Every problem this repository has worked on, with what was found. Generated from
 
 ## Results
 
-- none yet
+- [Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2)](results/plurality-problem-with-three-colours/) · comparison algorithms · **partial** · Aigner, De Marco, Montangero, The plurality problem with three colors and more, Theor. Comput. Sci. 337 (2005), https://doi.org/10.1016/j.tcs.2004.12.035
 
 ## Prior work found (not counted as new results)
 
