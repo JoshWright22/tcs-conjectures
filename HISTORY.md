@@ -2,6 +2,7 @@
 
 One line per round, newest first.
 
+- 2026-11-29 Fourier min-entropy/influence constant: a Boolean function with ratio above 128/45: skipped, already settled (https://arxiv.org/abs/2212.07713)
 - 2026-11-29 Avoiding threshold of synchronizing automata: always at most 2n−2? (Conj. 2): no verified result (Claude Fable 5.2, Gemini 4 Hydrogen)
 - 2026-11-29 Scout (Claude Fable 5.2) added 10 problems to TABLE.md
 - 2026-11-29 Greedy superstring: exact worst-case ratio for strings of length 4 and of length 5: skipped before any model call, other AI efforts are on it (4 other repos: Asit-Kumar-Mohapatra/Design-and-Analysis-of-Algorithm-DAA-Assignments-2026, buberlo/veriscs, facebookresearch/atlas-lean, tamnd/algorithm)

@@ -13,5 +13,6 @@ Every problem this repository has worked on, with what was found. Generated from
 
 ## Skipped before any proof work
 
+- Fourier min-entropy/influence constant: a Boolean function with ratio above 128/45 · skip (already solved) · Zhaole Li and Deng Tang, 'A note on the FMEI of the Boolean functions in the Generalized Maiorana-McFarland construction', Discrete Applied Mathematics 387 (202
 - Greedy superstring: exact worst-case ratio for strings of length 4 and of length 5 · skip (others on it) · crowd check 2026-11-29: 4 other repos: Asit-Kumar-Mohapatra/Design-and-Analysis-of-Algorithm-DAA-Assignments-2026, buberlo/veriscs, facebookresearch/atlas-lean,
 - Three-state rendezvous time in synchronizing automata: linear, with worst case ⌊4n/3⌋? (Conj. 11, k = 3) · skip (others on it) · crowd check 2026-11-29: 2 other repos: VladimirReshetnikov/ProveIt, elder-plinius/V3R1T4S
