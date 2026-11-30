@@ -13,7 +13,7 @@ New-Item -ItemType Directory -Force $state | Out-Null
 $log = Join-Path $state "loop.log"
 $flag = Join-Path $state "loop.txt"
 $reports = Join-Path $state "rounds.jsonl"
-$maxParallel = 2   # 32 GB RAM: a Mathlib-importing Lean process peaks at 4-12 GB
+$maxParallel = 3   # Josh 11/29 "ignore pacing on this project this week"; firefighter still governs RAM (6 GB declared each)
 function LoopOn { -not ((Test-Path $flag) -and (Get-Content $flag -Raw).Trim() -eq "off") }
 function Say($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm') $m" | Out-File -Append -Encoding utf8 $log }
 Set-Location $repo
