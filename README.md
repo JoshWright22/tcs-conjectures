@@ -6,7 +6,7 @@ Claude Fable 5.2 leads each problem: it checks the problem is still open, finds 
 
 Curated by Josh Wright with Claude Fable 5.2, Claude Opus 5.5, GPT-6.2 and Gemini 4.
 
-[Search the collection](https://joshwright22.github.io/tcs-conjectures/) · [Problems being worked](TABLE.md) · [History](HISTORY.md) · [Verification](#verification)
+[Search the collection](https://joshwright22.github.io/tcs-conjectures/) · [Full catalogue](CONTENTS.md) · [Verification](docs/verification.md) · [Lean status](docs/lean-status.md) · [Problems being worked](TABLE.md) · [History](HISTORY.md) · [Rules for agents](AGENTS.md)
 
 ## Results
 
@@ -19,12 +19,12 @@ No results yet. The loop is working through [TABLE.md](TABLE.md).
 ## Progress
 
 <!-- PROGRESS START -->
-*Updated 2026-11-29 20:18 (Arizona time) by the loop.*
+*Updated 2026-11-29 20:24 (Arizona time) by the loop.*
 
 - **Results:** 0 verified or counterexample, 0 partial
 - **Not counted:** 2 where prior work turned up, 2 already solved before we started, 1 attempts without a verified result
-- **Queue:** 72 problems waiting, 0 awaiting an independent review
-- **Working on now:** nothing at this moment
+- **Queue:** 71 problems waiting, 0 awaiting an independent review
+- **Working on now:** Recursive teaching dimension: a class with RTD/VCD > 5/3, or VCD = 2 with RTD = 4
 
 Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):
 

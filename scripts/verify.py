@@ -18,7 +18,9 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-LAKE = str(Path.home() / ".elan" / "bin" / "lake.exe")
+import shutil  # noqa: E402
+_win = Path.home() / ".elan" / "bin" / "lake.exe"
+LAKE = str(_win) if _win.exists() else (shutil.which("lake") or "lake")  # Windows box or CI runner
 OK_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 BAD_TOKENS = [r"\bsorry\b", r"\badmit\b", r"^\s*axiom\b", r"\bnative_decide\b", r"implemented_by", r"@\[extern"]
 

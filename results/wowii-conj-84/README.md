@@ -9,6 +9,7 @@
 For a connected finite simple graph G, the WOWII Conjecture 84 inequality tree(G) ≥ 2·rad(G)/δ(G) is proved in Lean whenever δ(G) ≥ 2, or rad(G) ≤ 3, or diam(G) ≥ 2·rad(G) − 1 (which includes all trees); the case δ(G) = 1, rad(G) ≥ 4, diam(G) < 2·rad(G) − 1 remains open.
 
 Lean file: [`WowiiConj84.lean`](WowiiConj84.lean) (also built as `LeanConjectures.WowiiConj84`).
+Records: [written proof](PROOF.md) · [reviews](REVIEW.md) · [prior-art audit](PRIOR_AUDIT.md).
 Formal statement: `FormalConjectures/WrittenOnTheWallII/GraphConjecture84.lean` in google-deepmind/formal-conjectures at `d0fda09`.
 
 ## How it was checked

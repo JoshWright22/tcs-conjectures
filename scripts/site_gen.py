@@ -59,8 +59,55 @@ def progress(rs):
     return "\n".join(out) + "\n"
 
 
+def link_of(r):
+    m = re.search(r"\(results/([^)]+?)/?\)", r["notes"])
+    return f"results/{m.group(1)}/" if m else None
+
+
+def catalogue(rs):
+    """CONTENTS.md, docs/lean-status.md, docs/verification.md (the reference repo's catalogue pages)."""
+    res = [r for r in rs if status_of(r)]
+    prior = [r for r in rs if r["status"].startswith("prior work found")]
+    lines = ["# Contents", "", "Every problem this repository has worked on, with what was found. Generated from "
+             "[TABLE.md](TABLE.md) after each round.", "", "## Results", ""]
+    lines += [f"- [{r['problem']}]({link_of(r) or 'TABLE.md'}) · {r['field']} · **{status_of(r)}** · {r['source']}"
+              for r in res] or ["- none yet"]
+    lines += ["", "## Prior work found (not counted as new results)", ""]
+    lines += [f"- [{r['problem']}]({link_of(r) or 'TABLE.md'}) · {r['notes'][:220]}" for r in prior] or ["- none"]
+    lines += ["", "## Skipped before any proof work", ""]
+    lines += [f"- {r['problem']} · {r['status']} · {r['notes'][:160]}" for r in rs
+              if r["status"].startswith(("skip", "parked"))] or ["- none"]
+    (REPO / "CONTENTS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    docs = REPO / "docs"
+    ls = ["# Lean status", "", "For each result: the Lean file, what kind of claim it makes, and how its statement was "
+          "checked. `full`/`negation` claims are kernel-matched against google-deepmind/formal-conjectures (pinned "
+          "`d0fda09`); `ours`/`partial` claims carry definition sanity tests and two independent statement reviews.", "",
+          "| Problem | Lean file | Status | Statement check |", "| :--- | :--- | :--- | :--- |"]
+    vf = ["# Verification", "", "Set up once: install [elan](https://github.com/leanprover/elan), then from the "
+          "repository root run `lake exe cache get` (downloads the Mathlib build; never builds Mathlib from source).",
+          "", "Each result is checked by one command, which builds it, rejects `sorry`/`admit`/new axioms/`native_decide`, "
+          "prints the axioms, and kernel-checks the statement where formal-conjectures states it:", ""]
+    for r in res + prior:
+        link = link_of(r)
+        if not link:
+            continue
+        lean = sorted((REPO / link).glob("*.lean"))
+        if not lean:
+            continue
+        f = lean[0].name
+        kind = "formal-conjectures kernel match" if r["Lean statement"].startswith("FC") else "our statement, reviewed"
+        ls.append(f"| [{r['problem']}](../{link}) | [`{f}`](../{link}{f}) | {r['status']} | {kind} |")
+        vf += [f"## {r['problem']}", "", "```sh", f"py -3.12 scripts/verify.py LeanConjectures/{f}", "```",
+               f"Records: [proof](../{link}PROOF.md) · [reviews](../{link}REVIEW.md) · [prior-art audit](../{link}PRIOR_AUDIT.md)", ""]
+    (docs / "lean-status.md").write_text("\n".join(ls) + "\n", encoding="utf-8")
+    (docs / "verification.md").write_text("\n".join(vf) + "\n", encoding="utf-8")
+
+
 def build():
     rs = rows()
+    (REPO / "docs").mkdir(exist_ok=True)
+    catalogue(rs)
     readme = REPO / "README.md"
     text = readme.read_text(encoding="utf-8-sig")
     block = "<!-- RESULTS START -->\n" + readme_table(rs) + "<!-- RESULTS END -->"
@@ -126,8 +173,8 @@ if __name__ == "__main__":
         import round as rnd  # noqa: E402
         with rnd.Lock():
             build()
-            if subprocess.run(["git", "diff", "--quiet", "--", "README.md", "docs"], cwd=REPO).returncode:
-                subprocess.run(["git", "add", "--", "README.md", "docs"], cwd=REPO)
+            if subprocess.run(["git", "diff", "--quiet", "--", "README.md", "docs", "CONTENTS.md"], cwd=REPO).returncode:
+                subprocess.run(["git", "add", "--", "README.md", "docs", "CONTENTS.md"], cwd=REPO)
                 subprocess.run(["git", "commit", "-q", "-m", "Progress update"], cwd=REPO)
                 subprocess.run(["git", "push", "-q", "origin", "HEAD"], cwd=REPO)
                 print("progress pushed")

@@ -1,0 +1,31 @@
+name: verify
+# Re-checks every published Lean result on a clean machine: build, no sorry, standard axioms, statement match.
+on:
+  push:
+    branches: [main]
+    paths: ["results/**", "LeanConjectures/**", "scripts/verify.py", "lakefile.toml", "lake-manifest.json"]
+  workflow_dispatch:
+
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Mathlib cache
+        run: lake exe cache get
+      - name: Verify every published result
+        run: |
+          status=0
+          for f in results/*/*.lean; do
+            name=$(basename "$f")
+            [ -f "LeanConjectures/$name" ] || cp "$f" "LeanConjectures/$name"
+            echo "::group::$f"
+            python3 scripts/verify.py "LeanConjectures/$name" || status=1
+            echo "::endgroup::"
+          done
+          exit $status

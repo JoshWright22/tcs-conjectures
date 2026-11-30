@@ -480,10 +480,53 @@ def phase_novelty(R, describe):
 
 # ---------- write-up ----------
 
+def reply_of(path):
+    try:
+        return path.read_text(encoding="utf-8").split("=== REPLY ===", 1)[1].strip()
+    except (OSError, IndexError):
+        return ""
+
+
+def write_records(R, out):
+    """PROOF.md, REVIEW.md, PRIOR_AUDIT.md from the round's own records (the layout of solved-conjectures' result
+    folders, Josh 11/29: "make sure our repo is setup like ... solved-conjectures")."""
+    d = R.dir
+    sk = [(p.stem.split("-", 1)[1], reply_of(p)) for p in sorted(d.glob("sketch-*.md"))]
+    sketch_files = sorted(R.work.glob("sketch-*.md")) if R.work.exists() else []
+    proof = ["# Proof", "", f"The Lean file [`{R.lean_path.name}`]({R.lean_path.name}) is the proof of record; "
+             "this page keeps the written argument the Lean proof was built from.", ""]
+    for f in sketch_files:
+        proof += [f"## Written sketch ({f.stem.split('-', 1)[-1]})", "", f.read_text(encoding="utf-8"), ""]
+    if not sketch_files:
+        for m, t in sk:
+            proof += [f"## Sketch by {models.PANEL.get(m, {}).get('label', m)}", "", t, ""]
+    (out / "PROOF.md").write_text("\n".join(proof), encoding="utf-8")
+    rev = ["# Reviews", "", "Every review the round ran, in order. A failed model call is recorded as no vote.", ""]
+    for role in ("check", "crosscheck", "faithful", "faithful-fresh"):
+        for p in sorted(d.glob(f"{role}-*.md")):
+            m = p.stem[len(role) + 1:]
+            who = models.PANEL.get(m, {}).get("label", m) + (" (fresh session, no round context)" if role == "faithful-fresh" else "")
+            rev += [f"## {role} · {who}", "", reply_of(p) or "(no answer)", ""]
+    (out / "REVIEW.md").write_text("\n".join(rev), encoding="utf-8")
+    pa = ["# Prior-art audit", "", "What was searched before and after the proof. A clean search is not a priority "
+          "claim: unindexed and private work can exist.", ""]
+    dos = R.work / "dossier.md"
+    if dos.exists():
+        pa += ["## Dossier (collected automatically before any model call)", "", dos.read_text(encoding="utf-8"), ""]
+    for role in ("open", "novelty"):
+        for p in sorted(d.glob(f"{role}-*.md")):
+            pa += [f"## {role} check · {models.PANEL.get(p.stem[len(role) + 1:], {}).get('label', '')}", "", reply_of(p), ""]
+    (out / "PRIOR_AUDIT.md").write_text("\n".join(pa), encoding="utf-8")
+
+
 def write_result(R, label, writer, rep, faithful, openinfo, novelty, best):
     out = REPO / "results" / R.slug
     out.mkdir(parents=True, exist_ok=True)
     shutil.copy2(R.lean_path, out / R.lean_path.name)
+    try:
+        write_records(R, out)
+    except Exception as e:  # noqa: BLE001
+        R.log(f"records: {e!r}")
     roles = "\n".join(f"- {models.PANEL[m]['label']}: {', '.join(rs)}" for m, rs in R.did.items())
     srcs = "\n".join(f"- {u}" for u in openinfo.get("sources", [])) or "- (none confirmed)"
     checks = "\n".join(f"- {'✅' if c['ok'] else '❌'} {c['check']}" for c in rep["checks"])
@@ -499,6 +542,7 @@ def write_result(R, label, writer, rep, faithful, openinfo, novelty, best):
 {faithful.get('describe') or '(see the Lean file)'}
 
 Lean file: [`{R.lean_path.name}`]({R.lean_path.name}) (also built as `LeanConjectures.{R.module}`).
+Records: [written proof](PROOF.md) · [reviews](REVIEW.md) · [prior-art audit](PRIOR_AUDIT.md).
 Formal statement: `{R.fc.relative_to(FC).as_posix() if R.fc else 'ours'}` in google-deepmind/formal-conjectures at `d0fda09`.
 
 ## How it was checked
@@ -549,7 +593,7 @@ def add_lessons(R):
 def commit(R, msg, keep_lean=False):
     """Commit only this round's files plus the shared pages (caller holds Lock), then push."""
     site_gen.build()
-    paths = ["TABLE.md", "README.md", "HISTORY.md", "LESSONS.md", "docs", f"results/{R.slug}"]
+    paths = ["TABLE.md", "README.md", "HISTORY.md", "LESSONS.md", "CONTENTS.md", "docs", f"results/{R.slug}"]
     if keep_lean:
         paths.append(R.lean_path.relative_to(REPO).as_posix())
     git("add", "--", *[p for p in paths if (REPO / p).exists()])
