@@ -19,12 +19,12 @@ No results yet. The loop is working through [TABLE.md](TABLE.md).
 ## Progress
 
 <!-- PROGRESS START -->
-*Updated 2026-11-29 20:48 (Arizona time) by the loop.*
+*Updated 2026-11-29 21:20 (Arizona time) by the loop.*
 
 - **Results:** 0 verified or counterexample, 0 partial
 - **Not counted:** 2 where prior work turned up, 4 already solved before we started, 1 attempts without a verified result
-- **Queue:** 67 problems waiting, 0 awaiting an independent review
-- **Working on now:** Recursive teaching dimension: a class with RTD/VCD > 5/3, or VCD = 2 with RTD = 4; Labeled sample compression of size exactly d for VC dimension d, on small domains; Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2)
+- **Queue:** 66 problems waiting, 0 awaiting an independent review
+- **Working on now:** Recursive teaching dimension: a class with RTD/VCD > 5/3, or VCD = 2 with RTD = 4; Labeled sample compression of size exactly d for VC dimension d, on small domains; Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2); Degree vs sensitivity exponent: improve log₃6 ≈ 1.631 (upper limit 2)
 
 Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):
 
