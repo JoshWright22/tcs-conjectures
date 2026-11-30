@@ -82,7 +82,7 @@ def main(path, kind=None):
     elif recent_fix():
         rec["action"] = "skipped: a repair ran within the hour"
     else:
-        order = ["gpt"] + (["claude"] if claude_ok() else []) + ["gemini"]
+        order = (["claude"] if claude_ok() else []) + ["gemini", "gpt"]  # Josh 11/29: Fable, then Gemini, then GPT
         for m in [x for x in order if models.available(x)]:
             r = models.call(m, brief(kind, text), f"loop repair ({kind})", timeout_min=40, max_turns=60)
             if r.ok:

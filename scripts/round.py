@@ -146,7 +146,7 @@ class Round:
         self.fc = fc_file(row)
         self.fc_text = self.fc.read_text(encoding="utf-8") if self.fc and self.fc.exists() else ""
         self.fc_mod = fc_module(self.fc) if self.fc and self.fc.exists() else None
-        self.panel = [m for m in ("claude", "gpt", "gemini") if (m != "claude" or claude_ok) and models.available(m)]
+        self.panel = [m for m in ("claude", "gemini", "gpt") if (m != "claude" or claude_ok) and models.available(m)]
         self.did = {}  # model -> list of roles
         self.notes = []
 
@@ -272,7 +272,7 @@ def phase_open(R):
               "real URLs that you actually opened. End your reply with one JSON object: "
               '{"open": true|false, "solved_by": "<who/where or empty>", "sources": ["url1", "url2"], '
               '"partial_known": "<known special cases, one line>", "note": "<one line>"}')
-    r = R.first_ok(["claude", "gpt", "gemini"], "open", prompt, timeout_min=20, max_turns=30)
+    r = R.first_ok(["claude", "gemini", "gpt"], "open", prompt, timeout_min=20, max_turns=30)
     j = models.extract_json(r.text) if r else None
     if not j:
         R.log("open check: no usable answer; treating as open with no sources")
@@ -377,7 +377,7 @@ def phase_formalize(R, best, sketches, plans, lead_order):
 
 def phase_faithful(R, writer, rep):
     claims = rep["claims"]
-    reviewers = [m for m in ("claude", "gpt", "gemini") if m in R.panel and m != writer and models.available(m)]
+    reviewers = [m for m in ("claude", "gemini", "gpt") if m in R.panel and m != writer and models.available(m)]
     task = (f"\nTASK (independent statement review): You did not write this proof. Below is the Lean file. Using only "
             "the original problem (above) and this file, check: (1) does each `-- CLAIM` theorem state what its label "
             "says (full = the original problem, negation = its disproof, ours = the authors' own Lean statement of the "
@@ -397,7 +397,7 @@ def phase_novelty(R, describe):
             "source, erdosproblems.com, OEIS, MathOverflow) for whether this exact result is already known or published. "
             + VENUES + " "
             'End with one JSON object: {"known": true|false, "where": "<url or empty>", "note": "..."}')
-    r = R.first_ok(["claude", "gpt", "gemini"], "novelty", R.context() + task, timeout_min=20, max_turns=30)
+    r = R.first_ok(["claude", "gemini", "gpt"], "novelty", R.context() + task, timeout_min=20, max_turns=30)
     j = (models.extract_json(r.text) if r else None) or {}
     if j.get("known") and j.get("where") and not link_alive(j["where"]):
         j["known"], j["note"] = False, f"claimed prior work link did not load: {j['where']}"
@@ -561,7 +561,7 @@ def _run(R, prev_status):
     sketches = phase_sketch(R, openinfo)
     best, plans = phase_crosscheck(R, sketches)
     # Fable leads the Lean work when the pace allows it; otherwise the author of the winning plan does
-    lead = ["claude", "gpt", "gemini"] if R.claude_ok else ["gpt", "gemini"]
+    lead = ["claude", "gemini", "gpt"] if R.claude_ok else ["gemini", "gpt"]  # Josh 11/29: Fable, then Gemini, then GPT
     if best in lead and not R.claude_ok:
         lead.remove(best)
         lead.insert(0, best)

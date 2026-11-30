@@ -51,7 +51,16 @@ $ffBroken = Join-Path $state "ff-broken.txt"
 # Firefighter health (Josh 11/29: "we need to be very sure that firefighter doesnt break or when it does the agents
 # can fix it"): rounds go through firefighter while it answers `status`; when it is missing, hangs or a repair agent
 # marked it broken, rounds run directly (still at most two, still pace-gated) and the mark is re-tested every 30 min.
+$script:ffCheckedAt = (Get-Date).AddHours(-1)
+$script:ffLast = $false
 function FFHealthy {
+    # cached for 5 minutes: the loop wakes every 30 s and must not hammer firefighter (11/29 log spam)
+    if (((Get-Date) - $script:ffCheckedAt).TotalMinutes -lt 5) { return $script:ffLast }
+    $script:ffCheckedAt = Get-Date
+    $script:ffLast = FFCheck
+    return $script:ffLast
+}
+function FFCheck {
     if (-not (Test-Path $ff)) { return $false }
     if ((Test-Path $ffBroken) -and ((Get-Date) - (Get-Item $ffBroken).LastWriteTime).TotalMinutes -lt 30) { return $false }
     $p = Start-Process -FilePath $ff -ArgumentList 'status' -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $state "ff-status.txt") -RedirectStandardError (Join-Path $state "ff-status.err")
