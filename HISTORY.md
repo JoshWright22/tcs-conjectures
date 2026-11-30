@@ -83,6 +83,7 @@ One line per round, newest first.
 - 2026-11-30 Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2): Lean proof by Claude Fable 5.2 verified; independent statement review pending
 - 2026-11-30 Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2): Lean proof by Claude Fable 5.2 verified; independent statement review pending
 - 2026-11-30 Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2): Lean proof by Claude Fable 5.2 verified; independent statement review pending
+- 2026-11-30 Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2): Lean proof by Claude Fable 5.2 verified; independent statement review pending
 - 2026-11-29 Disjoint Golomb rulers: new exact values of H(I,J): no verified result (Claude Fable 5.2)
 - 2026-11-29 Crowd sweep: 27 queued problems skipped because other AI efforts are already working on them (GitHub search; details in crowd.jsonl)
 - 2026-11-29 Degree vs sensitivity exponent: improve log₃6 ≈ 1.631 (upper limit 2): no verified result (Claude Fable 5.2, Gemini 4 Hydrogen)
