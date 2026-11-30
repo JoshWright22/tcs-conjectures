@@ -47,20 +47,46 @@ function CheckWatchdog {
 }
 
 $ff = Join-Path $env:LOCALAPPDATA "Programs\firefighter\firefighter.exe"
+$ffBroken = Join-Path $state "ff-broken.txt"
+# Firefighter health (Josh 11/29: "we need to be very sure that firefighter doesnt break or when it does the agents
+# can fix it"): rounds go through firefighter while it answers `status`; when it is missing, hangs or a repair agent
+# marked it broken, rounds run directly (still at most two, still pace-gated) and the mark is re-tested every 30 min.
+function FFHealthy {
+    if (-not (Test-Path $ff)) { return $false }
+    if ((Test-Path $ffBroken) -and ((Get-Date) - (Get-Item $ffBroken).LastWriteTime).TotalMinutes -lt 30) { return $false }
+    $p = Start-Process -FilePath $ff -ArgumentList 'status' -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $state "ff-status.txt") -RedirectStandardError (Join-Path $state "ff-status.err")
+    if (-not $p.WaitForExit(60000)) { try { $p.Kill() } catch {}; Say "firefighter status hung 60 s: running rounds directly"; return $false }
+    if ($p.ExitCode -ne 0) { Say "firefighter status exit $($p.ExitCode): running rounds directly"; return $false }
+    if (Test-Path $ffBroken) { Remove-Item $ffBroken -Force; Say "firefighter healthy again: rounds go through it" }
+    return $true
+}
+function Repair($out) {
+    # a repair agent (GPT, else Fable when the pace allows, else Gemini) looks at the failed round in the background
+    Start-Process -FilePath "py" -ArgumentList @('-3.12', 'scripts\fixer.py', "`"$out`"") -WorkingDirectory $repo -WindowStyle Hidden `
+        -RedirectStandardOutput (Join-Path $state "fixer-last.out") -RedirectStandardError (Join-Path $state "fixer-last.err") | Out-Null
+    Say "repair agent started for $out (fixes.jsonl)"
+}
 function StartRound {
     $id = Get-Date -Format "HHmmss"
     $out = Join-Path $state "round-$id.out"
-    $job = Start-Job -ArgumentList $repo, $ff, $out -ScriptBlock {
-        param($repo, $ff, $out)
+    $useFF = FFHealthy
+    $job = Start-Job -ArgumentList $repo, $ff, $out, $useFF -ScriptBlock {
+        param($repo, $ff, $out, $useFF)
         Set-Location $repo
         $t0 = Get-Date
-        if (Test-Path $ff) {
-            & $ff run --minutes 180 --name "tcs-conjectures round" --project lean-conjectures --evict never --bid 2 -- py -3.12 scripts\round.py *>&1 | Out-File -Encoding utf8 $out
+        if ($useFF) {
+            & $ff run --minutes 180 --ram 12 --name "tcs-conjectures round" --project lean-conjectures --evict never --bid 2 -- py -3.12 scripts\round.py *>&1 | Out-File -Encoding utf8 $out
         } else {
             & py -3.12 scripts\round.py *>&1 | Out-File -Encoding utf8 $out
         }
+        $text = Get-Content $out -Raw -Encoding utf8
+        # firefighter refused or broke before our command ran (no round output at all): run the round directly once
+        if ($useFF -and $text -notmatch 'ROUND RESULT|round start|Traceback') {
+            "---- firefighter gave no round; running it directly ----" | Out-File -Append -Encoding utf8 $out
+            & py -3.12 scripts\round.py *>&1 | Out-File -Append -Encoding utf8 $out
+        }
         $res = (Get-Content $out -Encoding utf8 | Where-Object { $_ -match '^ROUND RESULT ' } | Select-Object -Last 1) -replace '^ROUND RESULT ', ''
-        @{ res = $res; minutes = [math]::Round(((Get-Date) - $t0).TotalMinutes, 1); started = $t0.ToString('yyyy-MM-dd HH:mm'); out = $out }
+        @{ res = $res; minutes = [math]::Round(((Get-Date) - $t0).TotalMinutes, 1); started = $t0.ToString('yyyy-MM-dd HH:mm'); out = $out; ff = $useFF }
     }
     Say "round started ($out)"
     return $job
@@ -79,6 +105,8 @@ while ((LoopOn) -and (((Get-Date) - $started).TotalMinutes -lt 180)) {
         $line = @{ when = (Get-Date -Format 'yyyy-MM-dd HH:mm'); started = $r.started; minutes = $r.minutes; result = $r.res; out = $r.out } | ConvertTo-Json -Compress
         Add-Content -Encoding utf8 $reports $line
         Say "round finished: $line"
+        # no result line = a crash or a firefighter fault: a repair agent looks at it
+        if (-not $r.res) { Repair $r.out }
         # a round that did nothing (nothing queued, a crash) is no round: five quick ones in a row end this run
         if (-not $r.res -or $r.res -match '"idle"' -or $r.minutes -lt 3) { $idle++ } else { $idle = 0 }
     }

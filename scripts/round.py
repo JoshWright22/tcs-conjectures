@@ -253,14 +253,21 @@ def git(*args):
 
 # ---------- phases ----------
 
+VENUES = ("Check every venue: Google Scholar and Semantic Scholar 'cited by' of the source paper; arXiv full-text search "
+          "(math.CO, math.NT, cs.CC, cs.DS, cs.DM, cs.LG, cs.GT, cs.IT, cs.FL) under every name of the problem and its "
+          "authors; DBLP for the authors' later papers; ECCC; erdosproblems.com and OEIS when relevant; MathOverflow and "
+          "TCS Stack Exchange; Open Problem Garden; the formal-conjectures repo history (a problem may have been retagged "
+          "solved); Mathlib. Look for equivalent formulations and direct consequences of known theorems too.")
+
+
 def phase_open(R):
     prompt = (R.context() + "\nTASK (open check, no proving): Search the web (arXiv, erdosproblems.com, OEIS, MathOverflow, "
               "the source paper, Google Scholar) and decide whether this problem, exactly as stated in the Lean file, is "
-              "still OPEN as of today, or has been solved / disproved. Give at least two independent sources with real URLs "
-              "that you actually opened. End your reply with one JSON object: "
+              "still OPEN as of today, or has been solved / disproved. " + VENUES + " Give at least two independent sources with "
+              "real URLs that you actually opened. End your reply with one JSON object: "
               '{"open": true|false, "solved_by": "<who/where or empty>", "sources": ["url1", "url2"], '
               '"partial_known": "<known special cases, one line>", "note": "<one line>"}')
-    r = R.first_ok(["gpt", "gemini", "claude"], "open", prompt, timeout_min=20, max_turns=30)
+    r = R.first_ok(["claude", "gpt", "gemini"], "open", prompt, timeout_min=20, max_turns=30)
     j = models.extract_json(r.text) if r else None
     if not j:
         R.log("open check: no usable answer; treating as open with no sources")
@@ -382,8 +389,9 @@ def phase_faithful(R, writer, rep):
 def phase_novelty(R, describe):
     task = (f"\nTASK (novelty re-check): We have a Lean-verified result: {describe}\nSearch the literature (arXiv, the "
             "source, erdosproblems.com, OEIS, MathOverflow) for whether this exact result is already known or published. "
+            + VENUES + " "
             'End with one JSON object: {"known": true|false, "where": "<url or empty>", "note": "..."}')
-    r = R.first_ok(["gpt", "gemini", "claude"], "novelty", R.context() + task, timeout_min=20, max_turns=30)
+    r = R.first_ok(["claude", "gpt", "gemini"], "novelty", R.context() + task, timeout_min=20, max_turns=30)
     j = (models.extract_json(r.text) if r else None) or {}
     if j.get("known") and j.get("where") and not link_alive(j["where"]):
         j["known"], j["note"] = False, f"claimed prior work link did not load: {j['where']}"
@@ -456,6 +464,23 @@ def add_lessons(R):
         "# Lessons\n\nShort, reusable notes from earlier rounds. Every round reads the end of this file.\n")
     text += f"\n## {dt.date.today().isoformat()} {R.slug}\n" + "".join(f"- {clean(n)}\n" for n in R.notes[:8])
     LESSONS.write_text(text, encoding="utf-8")
+
+
+def commit(R, msg, keep_lean=False):
+    """Commit only this round's files plus the shared pages (caller holds Lock), then push."""
+    site_gen.build()
+    paths = ["TABLE.md", "README.md", "HISTORY.md", "LESSONS.md", "docs", f"results/{R.slug}"]
+    if keep_lean:
+        paths.append(R.lean_path.relative_to(REPO).as_posix())
+    git("add", "--", *[p for p in paths if (REPO / p).exists()])
+    c = git("commit", "-m", msg + "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>")
+    R.log(f"commit: {c.stdout.strip().splitlines()[0] if c.stdout.strip() else c.stderr.strip()[:200]}")
+    if R.push:
+        p = git("push", "origin", "HEAD")
+        if p.returncode != 0:  # another round pushed first: rebase onto it and retry once
+            git("pull", "--rebase", "origin", "main")
+            p = git("push", "origin", "HEAD")
+        R.log(f"push: {'ok' if p.returncode == 0 else p.stderr.strip()[:300]}")
 
 
 def update_row(problem, **fields):
