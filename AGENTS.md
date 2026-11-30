@@ -5,7 +5,7 @@ This repository is worked by an unattended loop (`scripts/run_loop.ps1` → `scr
 ## Targets
 
 - Work only on problems that are open **and** that no other AI or Lean effort is working on. Every round runs `scripts/crowd.py` (GitHub) and `scripts/dossier.py` (arXiv versions and withdrawals, OpenAlex including SSRN and journal copies, DataCite/Zenodo, Ideosphere) before any model call. Read the dossier first.
-- Aim for the most notable result you can actually prove: a theorem, a new case, a new exact value, a better bound, or a counterexample. Refuting someone else's claimed proof is not our result.
+- Important results only (Josh 11/30: "im only looking for important results"): aim for the general statement: a theorem for all n, a better asymptotic bound or constant on a named problem, a counterexample to a named conjecture, or a new case of a renowned conjecture researchers would cite. Exact values for small n, tables a computer can enumerate and special cases nobody cites are evidence or stepping stones, never the result. Refuting someone else's claimed proof is not our result.
 - Problems already stated in google-deepmind/formal-conjectures are usually crowded; prefer problems without a Lean statement.
 
 ## Roles
@@ -22,6 +22,7 @@ A result is published only when all of these hold:
 1. `py -3.12 scripts/verify.py LeanConjectures/<File>.lean` prints `VERIFIED` (builds, no `sorry`/`admit`/new axioms/`native_decide`, standard axioms only, kernel statement match for formal-conjectures statements, at least three definition sanity tests for our own statements).
 2. Every statement review that answered says the statement is faithful (a failed model call is no vote, never yes).
 3. The novelty search found no earlier proof. If it did, the folder is kept but labelled `prior work found` and not counted.
+4. A fresh Fable session that sees only the source problem and the one-sentence description scores the result 1-10 for importance ("Would a researcher in this field cite this as an important advance?"). Only 7 or more is published. Below 7, the write-up goes to `results/minor/<slug>/` and the Lean file to `LeanConjectures/Minor/`, outside the README Results table and the counts, and the problem stays queued for the general version.
 
 Labels: ✅ verified or counterexample, 🟡 partial, both Lean-checked. Never claim more than Lean checks.
 

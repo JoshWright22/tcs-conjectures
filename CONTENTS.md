@@ -4,7 +4,13 @@ Every problem this repository has worked on, with what was found. Generated from
 
 ## Results
 
-- [Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2)](results/plurality-problem-with-three-colours/) · comparison algorithms · **partial** · Aigner, De Marco, Montangero, The plurality problem with three colors and more, Theor. Comput. Sci. 337 (2005), https://doi.org/10.1016/j.tcs.2004.12.035
+- none yet
+
+## Minor results and stepping stones (not published)
+
+Lean-verified, but judged below the importance bar (a fresh judge scores each result 1-10; 7 is the bar) (Josh: "im only looking for important results"). Kept as evidence toward the general problem, which stays open in the queue.
+
+- [Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2)](results/minor/plurality-problem-with-three-colours/)
 
 ## Prior work found (not counted as new results)
 
@@ -14,6 +20,38 @@ Every problem this repository has worked on, with what was found. Generated from
 
 ## Skipped before any proof work
 
+- LPT on six uniform machines: is the Gonzalez–Ibarra–Sahni lower bound the exact worst-case ratio? · skip (minor) · Abstract opened. General ratio is only known in [1.54, 1.577] (Kovács 2010). First result: an instance with 6 machines whose LPT ratio exceeds the 1977 bound (L
+- Relevant variables of a degree-4 Boolean function: is the maximum 22? · skip (minor) · Referee-style target: formalize or refute the claimed proof
+- Magic numbers over a binary alphabet (NFA to DFA blow-up sizes) · skip (minor) · Weak check: nothing after 2015 found either way. Find the largest n already exhausted first
+- Tape merge optimality beyond n = 1.52m: exact minimum-comparison merging M(m, n) for the smallest open pair · skip (minor) · Abstract opened: tape merge is optimal for n ≤ 1.52m and Knuth's adversary method cannot reach 1.8m. First result: exact M(m, n) for one pair outside Knuth's ta
+- Černý conjecture for all automata with n ≤ 4 or 5 states, in Lean · skip (minor) · Label "known result, first Lean proof". Worth doing once because it builds the automata library for rows 2, 3, 12, 13
+- Data selection for regression: exact ratio for d < n < 2d · skip (minor) · Smallest open cell appears to be (4,5); confirm against https://arxiv.org/abs/2610.00101 whose normalization differs
+- Avoidable palindrome patterns: is every one 4-avoidable? (largest index between 4 and 16) · skip (minor) · Weak check. First result: lower the upper bound 16, or 4-avoidability of one more pattern class
+- Merging a given state with another in O(n) letters (Conj. 6) · skip (minor) · A family above 4n/3 by a linear term is the first target
+- Online makespan minimization on four identical machines: competitive ratio between sqrt(3) and 26/15 · skip (minor) · Weak check; read 2611.10440 first for its exact new bound. First result: a rational lower bound above Janke's, as a checkable game tree
+- WOWII Conj. 199: tree(G) − 2 ≤ κ(G) ⇒ Hamiltonian path · skip (minor) · 
+- Avoid-or-compress word length at defect six (Problem 4) · skip (minor) · Exact statement taken from [g]; read 2610.39833 before starting
+- MULTIFIT on uniform machines: worst-case ratio between 1.341 and 1.382 (Chen conjectures 1.366) · skip (minor) · Weak check: search summaries only, the DOI was not opened and the 1.341 figure needs confirming. First result: an instance with ratio above 1.341, or above 1.36
+- Bounded occurrence k-SAT threshold f(5): is every (5,6)-CNF satisfiable? (f(5) between 5 and 7) · skip (minor) · renown: Med: Tovey 1984 and Kratochvil-Savicky-Tuza 1993 threshold, used in every bounded-occurrence SAT hardness proof; asymptotics by Gebauer-Szabo-Tardos (Lo
+- Online bin stretching on three bins: stretching factor between 112/82 and 11/8 · skip (minor) · Weak check; nothing found after 2024. First result: an adversary tree giving a lower bound above 112/82 on a finer item-size grid
+- WOWII Conj. 133: path(G) ≥ rad(G) + l(G)^{cC4(G)} · skip (minor) · the non-C4-free half alone is a partial result
+- Balister–Győri–Schelp prescribed-difference matchings · skip (minor) · 
+- Post correspondence problem, 3 tiles of width at most 4: the last unresolved instances · skip (minor) · Weak check: one source says all but 13 settled, another says most. First result: settle one named remaining instance
+- Tournament equilibrium set: smallest counterexample to Schwartz's conjecture (between 15 and 24 vertices) · skip (minor) · renown: Med: Schwartz's conjecture (1990) was the central open problem on tournament solutions for 20 years; disproof by Brandt, Chudnovsky, Kim, Liu, Norin, Sc
+- WOWII Conj. 40: f(G) ≥ ⌈(p(G)+b(G)+1)/2⌉ · skip (minor) · 
+- Selecting the 8th smallest of 16 elements: 28 or 29 comparisons? · skip (minor) · Weak check. The EPOCH agent (arXiv 2610.06986) works on this table. Also open: n = 17, ranks 6 to 9
+- Deterministic list update, uniform cost: ratio between 3 and 3.3904 · skip (minor) · Weak check
+- EFX for four agents and ten goods · skip (minor) · Crowded
+- Exact quantum query complexity of EXACT_{k,l}^n: is it max(n-k, l) - 1 when l - k >= 2? · skip (minor) · Weak check; versions of 2303.10935 differ on scope, read v5 first. First result: one small unresolved (n,k,l) with an explicit exact algorithm
+- Preemptive greedy for FIFO buffer management: ratio between 1 + 1/√2 ≈ 1.707 and √3 ≈ 1.732 · skip (minor) · Abstract of 2604.26349 opened: √3 is still the best known guarantee in 2026. First result: a packet sequence on a small buffer where the preemptive greedy algor
+- More than 268 stable matchings with 8 men and 8 women · skip (minor) · Already row 23 of TABLE.md
+- Quint-Shubik bound for 6x6 bimatrix games: more than 75 Nash equilibria (upper bound 111) · skip (minor) · renown: Med: Quint-Shubik conjecture (1997), refuted by von Stengel (1999) with the 6x6 game; Handbook of Game Theory vol. 3 ch. 45; the 5x5 case was closed in 
+- Circuit size of MOD3 on 6 inputs (Knuth's formula 3n − 5 − [(n+r) ≡ 0 mod 3]) · skip (minor) · Weak check. Only publishable under the `computational` label unless the UNSAT proof is small
+- Is there a 7-variable Boolean function needing 8 AND gates? · skip (minor) · Weak check
+- Polynomial-time Bayes–Nash equilibrium in Bayesian simple security games · skip (minor) · Posed Oct 2026, so little prior work
+- Instance-optimal identity testing: a computable functional within constant factors (Q1) · skip (minor) · [g] reports a blog claim on its Q3 only
+- Overparametrization needed for alternating least squares in tensor decomposition · skip (minor) · Weak check
+- Disjoint Golomb rulers: new exact values of H(I,J) · skip (minor) · tried 2026-11-29: no sketch came back
 - EFX for three agents and nine additive chores · skip (already solved) · Anonymous, 'Nine chores for three agents', Zenodo 10.5281/zenodo.23234194 (v1.1.0-candidate, 8 Oct 2026; repo ipitchford/efx-nine-chores) - unrefereed computer-
 - Avoiding threshold of synchronizing automata: always at most 2n−2? (Conj. 2) · skip (others on it) · crowd check 2026-11-29: 2 other repos: elder-plinius/V3R1T4S, the-omega-institute/trureturing
 - Multiplicative persistence ≤ 11 · skip (others on it) · crowd check 2026-11-29: 3 other repos: TheAlgorithms/JavaScript, jfairfaxball-348/Homology-Homotopy-and-Applications, lefttosolve2/open-math-agents

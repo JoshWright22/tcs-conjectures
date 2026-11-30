@@ -90,7 +90,7 @@ def catalogue(rs):
     lines += [f"- [{r['problem']}]({link_of(r) or 'TABLE.md'}) · {r['field']} · **{status_of(r)}** · {r['source']}"
               for r in res] or ["- none yet"]
     lines += ["", "## Minor results and stepping stones (not published)", "",
-              "Lean-verified, but an independent judge scored them below the importance bar (Josh: \"im only looking "
+              "Lean-verified, but judged below the importance bar (a fresh judge scores each result 1-10; 7 is the bar) (Josh: \"im only looking "
               "for important results\"). Kept as evidence toward the general problem, which stays open in the queue.", ""]
     lines += [f"- [{t}]({link})" for t, link, _ in minor_results()] or ["- none"]
     lines += ["", "## Prior work found (not counted as new results)", ""]
