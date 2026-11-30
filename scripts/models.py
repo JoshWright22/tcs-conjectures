@@ -1,0 +1,101 @@
+"""Calls to the model panel: Claude (claude -p), GPT (T3 / Codex) and Gemini (T3 / Antigravity).
+
+Every call returns a Reply(model, ok, text, seconds). GPT and Gemini run on school plans and are flaky, so a failed call
+is a normal outcome the round must handle, never an exception.
+"""
+import json
+import os
+import subprocess
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+T3 = Path.home() / ".t3" / "bin" / "t3.cmd"
+CLAUDE_MODEL = "claude-fable-5-2"  # Josh 11/29: "fable should lead the research"
+
+# name -> how to reach it. "claude" counts against Josh's weekly Claude limit; the others don't.
+PANEL = {
+    "claude": {"label": "Claude Fable 5.2", "kind": "claude", "model": CLAUDE_MODEL},
+    "gpt": {"label": "GPT-6.2 Astra", "kind": "t3", "provider": "codex", "model": "gpt-6.2-astra"},
+    "gemini": {"label": "Gemini 4 Hydrogen", "kind": "t3", "provider": "antigravity", "model": "gemini-4-hydrogen"},
+}
+
+CLAUDE_TOOLS = ",".join([
+    "Read", "Write", "Edit", "Glob", "Grep", "WebSearch", "WebFetch",
+    "Bash(lake:*)", "Bash(py:*)", "Bash(python:*)", "Bash(git status:*)", "Bash(git diff:*)", "Bash(ls:*)",
+])
+
+
+@dataclass
+class Reply:
+    model: str
+    ok: bool
+    text: str
+    seconds: float
+
+
+def env():
+    e = dict(os.environ)
+    e["CLAUDE_CONFIG_DIR"] = str(Path.home() / ".claude-real")
+    e["DISPATCH_HOOKS_OFF"] = "1"  # headless sessions never pop up on Josh's board
+    e["PYTHONIOENCODING"] = "utf-8"
+    elan = str(Path.home() / ".elan" / "bin")
+    if elan not in e.get("PATH", ""):
+        e["PATH"] = elan + os.pathsep + e.get("PATH", "")
+    return e
+
+
+def call(name, prompt, title, timeout_min=30, max_turns=60, log=None):
+    """Run one model on one prompt (it may use tools in the repo). Never raises."""
+    spec = PANEL[name]
+    t0 = time.time()
+    try:
+        if spec["kind"] == "claude":
+            cmd = ["claude", "-p", "--model", spec["model"], "--max-turns", str(max_turns),
+                   "--allowedTools", CLAUDE_TOOLS, "--output-format", "text"]
+            p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", cwd=REPO, env=env(), timeout=timeout_min * 60, shell=False)
+            text = p.stdout.strip()
+            ok = p.returncode == 0 and bool(text)
+            if not ok:
+                text = (text + "\n" + p.stderr.strip()).strip()
+        else:
+            cmd = [str(T3), "thread", "start", str(REPO), "-", "--title", f"crosscheck: {title}"[:80],
+                   "--provider", spec["provider"], "--model", spec["model"], "--wait", "--json"]
+            p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", cwd=REPO, env=env(), timeout=timeout_min * 60)
+            text, ok = p.stdout.strip(), False
+            try:
+                j = json.loads(text.splitlines()[-1]) if text else {}
+                ok = j.get("status") == "completed" and bool(j.get("reply"))
+                text = j.get("reply") or j.get("error") or text
+            except (ValueError, IndexError):
+                text = (text + "\n" + p.stderr.strip()).strip()
+    except subprocess.TimeoutExpired:
+        ok, text = False, f"timed out after {timeout_min} min"
+    except OSError as e:
+        ok, text = False, f"could not start: {e}"
+    r = Reply(name, ok, text, round(time.time() - t0, 1))
+    if log:
+        log(f"{name}: {'ok' if ok else 'FAILED'} in {r.seconds:.0f}s ({len(text)} chars)")
+    return r
+
+
+def extract_json(text):
+    """Last {...} block in a reply, parsed; None when there is none."""
+    end = text.rfind("}")
+    while end != -1:
+        depth = 0
+        for i in range(end, -1, -1):
+            if text[i] == "}":
+                depth += 1
+            elif text[i] == "{":
+                depth -= 1
+                if depth == 0:
+                    try:
+                        return json.loads(text[i:end + 1])
+                    except ValueError:
+                        break
+        end = text.rfind("}", 0, end)
+    return None

@@ -2,3 +2,5 @@
 .lake/
 lake-packages/
 *.olean
+work/
+__pycache__/

@@ -1,0 +1,611 @@
+"""One round of the crosscheck loop: one problem from the top of TABLE.md, worked by every model available.
+
+    py -3.12 scripts/round.py [--claude auto|yes|no] [--rank N] [--no-push] [--dry]
+
+Phases (each model call is logged to %LOCALAPPDATA%\\crosscheck\\rounds\\<stamp>-<slug>\\):
+  0 open check    one model with web search confirms the problem is still open, with 2 sources whose links we fetch
+  A sketches      every available model independently writes a proof sketch, special case or counterexample search
+  B crosscheck    every available model critiques all sketches and votes; the best plan wins
+  C formalize     the lead model (Claude when the pace allows it, else GPT, else Gemini) writes the Lean file and
+                  iterates on compiler errors; a second model gets one more try with the first one's notes
+  D verify        scripts/verify.py: lake build, no sorry, standard axioms, kernel match with formal-conjectures
+  E faithfulness  a model that did not write the proof checks the statement says what the README will claim
+  F novelty       re-check that nobody solved it already
+Then results/<slug>/, TABLE.md, README.md, HISTORY.md, docs/ (the site) are updated, committed and pushed.
+A failed round records what was tried and re-ranks the row. Claude use follows `pace.py --lean`.
+"""
+import concurrent.futures as cf
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import models  # noqa: E402
+import verify as verifier  # noqa: E402
+import site_gen  # noqa: E402
+
+REPO = models.REPO
+FC = REPO / "ref" / "formal-conjectures"
+TABLE = REPO / "TABLE.md"
+LESSONS = REPO / "LESSONS.md"
+PACE = Path("C:/Users/awsom/Projects/Claude-General/_Tools/usage/pace.py")
+STATE = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "crosscheck"
+CHANCE = {"High": 0, "Med": 1, "Low-Med": 2, "Low": 3}
+DONE = ("verified", "partial", "counterexample", "skip", "parked")
+
+RULES = (
+    "House rules: this is a public repo of small but notable, honestly labelled advances on open problems, checked in "
+    "Lean 4 + Mathlib (Lean v4.33.1, Mathlib v4.33.1, formal-conjectures pinned at d0fda09 under ref/ and as a lake "
+    "dependency). A small, clean, fully verified special case beats an ambitious unverified claim. Never claim more "
+    "than Lean checks. Never post anything anywhere, never email anyone, never open PRs or issues. Don't touch "
+    "files outside this repo. Heavy searches: keep each under ~10 CPU-minutes."
+)
+
+
+# ---------- TABLE.md ----------
+
+def read_table():
+    text = TABLE.read_text(encoding="utf-8")
+    head, rest = text.split("<!-- TABLE START", 1)
+    marker_line, rest = rest.split("\n", 1)
+    body, tail = rest.split("<!-- TABLE END -->", 1)
+    lines = [l for l in body.strip().splitlines() if l.strip()]
+    header, sep, rows = lines[0], lines[1], lines[2:]
+    cols = [c.strip() for c in header.strip("|").split("|")]
+    parsed = []
+    for r in rows:
+        cells = [c.strip() for c in r.strip()[1:-1].split("|")]  # cells never hold "|" (clean() replaces it)
+        cells += [""] * (len(cols) - len(cells))
+        parsed.append(dict(zip(cols, cells)))
+    return {"head": head, "marker": "<!-- TABLE START" + marker_line, "cols": cols, "rows": parsed, "tail": tail}
+
+
+def write_table(t):
+    def level(r):
+        return CHANCE.get(r["chance"].split(":")[0].strip(), 3)
+
+    def group(r):
+        s = r["status"]
+        if s.startswith(("verified", "partial", "counterexample")):
+            return 0
+        if s.startswith(("queued", "working")):
+            return 1
+        if s.startswith("failed"):
+            return 2
+        return 3
+    t["rows"].sort(key=lambda r: (group(r), level(r) if group(r) in (1, 2) else 0, tries(r), int(r["rank"] or 999)))
+    for i, r in enumerate(t["rows"], 1):
+        r["rank"] = str(i)
+    out = [t["head"].rstrip("\n") + "\n\n" + t["marker"],
+           "| " + " | ".join(t["cols"]) + " |",
+           "| " + " | ".join("---:" if c == "rank" else ":---" for c in t["cols"]) + " |"]
+    for r in t["rows"]:
+        out.append("| " + " | ".join(clean(r.get(c, "")) for c in t["cols"]) + " |")
+    TABLE.write_text("\n".join(out) + "\n<!-- TABLE END -->" + t["tail"], encoding="utf-8")
+
+
+def clean(s):
+    return " ".join(str(s).replace("|", "/").split())
+
+
+def tries(r):
+    m = re.search(r"failed \((\d+)", r["status"])
+    return int(m.group(1)) if m else 0
+
+
+def pick(t, rank=None):
+    for r in t["rows"]:
+        if rank is not None:
+            if r["rank"] == str(rank):
+                return r
+            continue
+        if r["status"].startswith("queued") or (r["status"].startswith("failed") and tries(r) < 2):
+            return r
+    return None
+
+
+def slug_of(row):
+    name = row["problem"].split(":")[0]
+    s = re.sub(r"[^a-z0-9]+", "-", name.lower().replace("ö", "o").replace("é", "e")).strip("-")
+    return s[:50].strip("-")
+
+
+def module_of(slug):
+    return "".join(w.capitalize() for w in slug.split("-"))
+
+
+def fc_file(row):
+    m = re.search(r"`([^`]+\.lean)`", row["Lean statement"])
+    return FC / "FormalConjectures" / m.group(1) if m else None
+
+
+def fc_module(path):
+    rel = path.relative_to(FC).with_suffix("")
+    return ".".join(p if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", p) else f"«{p}»" for p in rel.parts)
+
+
+# ---------- helpers ----------
+
+class Round:
+    def __init__(self, row, claude_ok, push=True):
+        self.row, self.claude_ok, self.push = row, claude_ok, push
+        self.slug = slug_of(row)
+        self.module = module_of(self.slug)
+        self.lean_path = REPO / "LeanConjectures" / f"{self.module}.lean"
+        self.stamp = dt.datetime.now().strftime("%Y%m%d-%H%M")
+        self.dir = STATE / "rounds" / f"{self.stamp}-{self.slug}"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.work = REPO / "work" / self.slug  # gitignored scratch the models share
+        self.work.mkdir(parents=True, exist_ok=True)
+        self.fc = fc_file(row)
+        self.fc_text = self.fc.read_text(encoding="utf-8") if self.fc and self.fc.exists() else ""
+        self.fc_mod = fc_module(self.fc) if self.fc and self.fc.exists() else None
+        self.panel = [m for m in ("claude", "gpt", "gemini") if m != "claude" or claude_ok]
+        self.did = {}  # model -> list of roles
+        self.notes = []
+
+    def log(self, msg):
+        line = f"{dt.datetime.now():%H:%M:%S} {msg}"
+        print(line, flush=True)
+        with open(self.dir / "round.log", "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+
+    def ask(self, model, role, prompt, **kw):
+        r = models.call(model, prompt, f"{self.slug} {role}", log=lambda m: self.log(f"[{role}] {m}"), **kw)
+        (self.dir / f"{role}-{model}.md").write_text(prompt + "\n\n=== REPLY ===\n\n" + r.text, encoding="utf-8")
+        if r.ok:
+            self.did.setdefault(model, []).append(role)
+        return r
+
+    def parallel(self, role, prompts, **kw):
+        with cf.ThreadPoolExecutor(len(prompts)) as ex:
+            futs = {m: ex.submit(self.ask, m, role, p, **kw) for m, p in prompts.items()}
+            return {m: f.result() for m, f in futs.items()}
+
+    def context(self):
+        lessons = LESSONS.read_text(encoding="utf-8")[-6000:] if LESSONS.exists() else ""
+        if self.fc_text:
+            stmt = (f"The formal-conjectures Lean file ({self.fc.relative_to(REPO).as_posix()}), importable as "
+                    f"`import {self.fc_mod}`:\n```lean\n{self.fc_text}\n```\n")
+        else:
+            stmt = ("There is no Lean statement of this problem yet. Read the source paper (link above) for the exact "
+                    "statement; whoever formalizes must write a faithful Lean statement themselves.\n")
+        return (f"PROBLEM: {self.row['problem']}\nSOURCE: {self.row['source']}\nFIELD: {self.row['field']}\n"
+                f"TABLE NOTES: {self.row['notes']}\nOPEN CHECK NOTES: {self.row.get('open check', '')}\n"
+                f"EARLIER ATTEMPTS: {self.row['models tried']}\n\n{stmt}\n"
+                f"Lessons from earlier rounds (LESSONS.md):\n{lessons}\n\n{RULES}\n")
+
+    def first_ok(self, order, role, prompt, **kw):
+        for m in order:
+            if m in self.panel:
+                r = self.ask(m, role, prompt, **kw)
+                if r.ok:
+                    return r
+        return None
+
+
+class Lock:
+    """Cross-process lock for TABLE.md edits, git commits and pre-builds (two rounds may run at once)."""
+
+    def __init__(self, name="repo", stale_s=1800):
+        self.path = STATE / f"{name}.lock"
+        self.stale_s = stale_s
+
+    def __enter__(self):
+        import time
+        STATE.mkdir(parents=True, exist_ok=True)
+        while True:
+            try:
+                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(fd, str(os.getpid()).encode())
+                os.close(fd)
+                return self
+            except FileExistsError:
+                try:
+                    if time.time() - self.path.stat().st_mtime > self.stale_s:
+                        self.path.unlink()
+                        continue
+                except OSError:
+                    pass
+                time.sleep(2)
+
+    def __exit__(self, *exc):
+        try:
+            self.path.unlink()
+        except OSError:
+            pass
+
+
+def claim_lease(who):
+    """One Claude slot in Josh's shared pace leases for the length of a round; None when none is free."""
+    try:
+        p = subprocess.run(["py", "-3.12", str(PACE), "--check", "--claim", who, "--ttl", "12600"],
+                           capture_output=True, text=True, timeout=60)
+        m = re.search(r"claimed lease:(\w+)", p.stdout)
+        return m.group(1) if m else None
+    except Exception:
+        return None
+
+
+def release_lease(lid):
+    if lid:
+        subprocess.run(["py", "-3.12", str(PACE), "--release", lid], capture_output=True, text=True, timeout=60)
+
+
+def link_alive(url):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "crosscheck-bot/0.1"}, method="GET")
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return resp.status < 400
+    except Exception:
+        return False
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+
+# ---------- phases ----------
+
+def phase_open(R):
+    prompt = (R.context() + "\nTASK (open check, no proving): Search the web (arXiv, erdosproblems.com, OEIS, MathOverflow, "
+              "the source paper, Google Scholar) and decide whether this problem, exactly as stated in the Lean file, is "
+              "still OPEN as of today, or has been solved / disproved. Give at least two independent sources with real URLs "
+              "that you actually opened. End your reply with one JSON object: "
+              '{"open": true|false, "solved_by": "<who/where or empty>", "sources": ["url1", "url2"], '
+              '"partial_known": "<known special cases, one line>", "note": "<one line>"}')
+    r = R.first_ok(["gpt", "gemini", "claude"], "open", prompt, timeout_min=20, max_turns=30)
+    j = models.extract_json(r.text) if r else None
+    if not j:
+        R.log("open check: no usable answer; treating as open with no sources")
+        return {"open": True, "sources": [], "note": "open check failed", "partial_known": ""}
+    j["sources"] = [u for u in j.get("sources", []) if isinstance(u, str) and link_alive(u)]
+    R.log(f"open check: open={j.get('open')} live sources={len(j['sources'])} {j.get('note', '')}")
+    return j
+
+
+def phase_sketch(R, openinfo):
+    task = ("\nTASK (sketch, independent work): Find the most promising small but notable result you can actually get "
+            "verified in Lean here: a full proof, a counterexample, or a clearly stated special case / partial result "
+            f"(known special cases: {openinfo.get('partial_known', '')}). You may run quick Python searches in "
+            f"{R.work.relative_to(REPO)}/ (create it; keep each under ~10 CPU-minutes). Write your sketch to "
+            f"{R.work.relative_to(REPO)}/sketch-<yourname>.md with: (1) the exact claim, (2) kind: full | counterexample | "
+            "partial, (3) the proof or the witness, step by step, (4) the Mathlib facts the Lean proof will need, "
+            "(5) your honest confidence it formalizes in under 2 hours. Then end your reply with one JSON object: "
+            '{"claim": "...", "kind": "full|counterexample|partial", "confidence": "Low|Med|High", "summary": "<3 lines>"}')
+    prompts = {m: R.context() + task.replace("<yourname>", m) for m in R.panel}
+    return R.parallel("sketch", prompts, timeout_min=40, max_turns=60)
+
+
+def phase_crosscheck(R, sketches):
+    good = {m: r.text for m, r in sketches.items() if r.ok}
+    if not good:
+        return None, {}
+    if len(good) == 1:
+        m = next(iter(good))
+        return m, {m: "only sketch"}
+    listing = "\n\n".join(f"### Sketch by {m}\n{t[-7000:]}" for m, t in good.items())
+    task = ("\nTASK (crosscheck): Below are independent sketches by different models. Critique each one: find gaps, "
+            "false steps, overclaims and wrong readings of the Lean statement; check small cases yourself if useful. "
+            "Then pick the single plan most likely to give a correct, Lean-verified, notable result (you may pick your "
+            "own only if it is truly best). End with one JSON object: "
+            '{"best": "<model name>", "scores": {"<model>": 0-10, ...}, "fatal_flaws": {"<model>": "..."}, '
+            '"plan": "<the concrete plan for the Lean proof, fixing the gaps you found>"}\n\n' + listing)
+    votes = R.parallel("crosscheck", {m: R.context() + task for m in R.panel}, timeout_min=25, max_turns=30)
+    score, plans = {m: 0.0 for m in good}, {}
+    for voter, r in votes.items():
+        j = models.extract_json(r.text) if r.ok else None
+        if not j:
+            continue
+        for m, s in (j.get("scores") or {}).items():
+            if m in score:
+                try:
+                    score[m] += float(s) * (0.5 if m == voter else 1.0)  # self-votes count half
+                except (TypeError, ValueError):
+                    pass
+        plans[voter] = j.get("plan", "")
+        if j.get("best") in score:
+            score[j["best"]] += 6 if voter == "claude" else 3  # Fable leads the research: its pick counts double
+    best = max(score, key=score.get)
+    R.log(f"crosscheck scores: {score} -> {best}")
+    return best, plans
+
+
+def phase_formalize(R, best, sketches, plans, lead_order):
+    sketch = sketches[best].text[-8000:] if best else ""
+    plan_txt = "\n".join(f"- plan from {m}: {p}" for m, p in plans.items() if p)[-6000:]
+    rel = R.lean_path.relative_to(REPO).as_posix()
+    base = (R.context() + f"\nTASK (formalize): Write {rel} (module LeanConjectures.{R.module}) proving the result "
+            f"below, and iterate until it compiles. Compile with: `lake build LeanConjectures.{R.module}` "
+            f"(or `lake env lean {rel}` for a quick check once the imports are built). Rules:\n"
+            + (f"- `import {R.fc_mod}` and reuse its definitions; open its namespace as needed.\n"
+               "- Put `-- CLAIM: full <fully.qualified.fc.theorem>` right above a theorem whose statement is exactly the "
+               "formal-conjectures statement (copy it verbatim), or `-- CLAIM: negation <fc.theorem>` above a theorem "
+               "stating `¬ (<the same statement>)`, or `-- CLAIM: partial` above a special case / weaker result.\n"
+               if R.fc_text else
+               "- No Lean statement exists: import what you need from Mathlib, define the objects of the source paper "
+               "as plainly and literally as you can (an independent model will compare your definitions with the "
+               "paper), and put `-- CLAIM: ours` above a theorem stating the problem's answer in full, or "
+               "`-- CLAIM: partial` above a special case / weaker result. Keep definitions short and standard.\n")
+            +
+            "- No sorry, admit, axiom, native_decide, implemented_by. `decide` / `decide +kernel` are fine.\n"
+            "- Then run `py -3.12 scripts/verify.py " + rel + "` and fix whatever fails. Done means it prints VERIFIED.\n"
+            "- If the full result is out of reach, prove the strongest honest special case and mark it partial.\n"
+            "- Add at the top a module docstring: what is proved, in plain words, and which parts are partial.\n"
+            f"\nCHOSEN SKETCH (by {best}):\n{sketch}\n\nCROSSCHECK PLANS:\n{plan_txt}\n"
+            "\nEnd your reply with one JSON object: "
+            '{"verified": true|false, "kind": "full|counterexample|partial|none", "statement": "<what the Lean theorem '
+            'says, one plain sentence>", "lessons": ["<short reusable Lean/Mathlib lesson>", ...]}')
+    attempts = []
+    for i, m in enumerate([x for x in lead_order if x in R.panel][:2]):
+        prompt = base
+        if attempts:
+            prompt += ("\n\nA previous attempt by " + attempts[-1][0] + " did not verify. Its notes and the current "
+                       f"file are your starting point; the verifier output:\n{attempts[-1][1][-4000:]}")
+        r = R.ask(m, f"formalize{i + 1}", prompt, timeout_min=75 if m == "claude" else 60, max_turns=150)
+        j = models.extract_json(r.text) or {}
+        for lesson in j.get("lessons") or []:
+            R.notes.append(str(lesson))
+        if R.lean_path.exists():
+            rep = verifier.verify(R.lean_path)
+            R.log(f"verify after {m}: {'VERIFIED' if rep['ok'] else 'not verified'}")
+            if rep["ok"]:
+                return m, rep, j
+            attempts.append((m, json.dumps([c for c in rep["checks"] if not c["ok"]], ensure_ascii=False)))
+        else:
+            attempts.append((m, "no Lean file was written"))
+    return None, None, {}
+
+
+def phase_faithful(R, writer, rep):
+    claims = rep["claims"]
+    reviewers = [m for m in ("gpt", "gemini", "claude") if m in R.panel and m != writer] or [writer]
+    task = (f"\nTASK (independent statement review): You did not write this proof. Below is the Lean file. Using only "
+            "the original problem (above) and this file, check: (1) does each `-- CLAIM` theorem state what its label "
+            "says (full = the original problem, negation = its disproof, ours = the authors' own Lean statement of the "
+            "full original problem, partial = a genuine special case of it)? For `ours`, compare every definition "
+            "with the source paper line by line, and use label verified (or counterexample) only if it is the full problem. "
+            "(2) are there hypotheses that make it vacuous or trivial, or definitions that change the meaning? "
+            "(3) a one-sentence plain description of what is proved, suitable for a README. End with one JSON object: "
+            '{"faithful": true|false, "label": "verified|partial|counterexample", "describe": "...", "issues": "..."}'
+            f"\n\nClaims found by the verifier: {json.dumps(claims)}\n\n```lean\n{R.lean_path.read_text(encoding='utf-8')}\n```")
+    r = R.first_ok(reviewers, "faithful", R.context() + task, timeout_min=25, max_turns=25)
+    return (models.extract_json(r.text) if r else None) or {}, (r.model if r else None)
+
+
+def phase_novelty(R, describe):
+    task = (f"\nTASK (novelty re-check): We have a Lean-verified result: {describe}\nSearch the literature (arXiv, the "
+            "source, erdosproblems.com, OEIS, MathOverflow) for whether this exact result is already known or published. "
+            'End with one JSON object: {"known": true|false, "where": "<url or empty>", "note": "..."}')
+    r = R.first_ok(["gpt", "gemini", "claude"], "novelty", R.context() + task, timeout_min=20, max_turns=30)
+    j = (models.extract_json(r.text) if r else None) or {}
+    if j.get("known") and j.get("where") and not link_alive(j["where"]):
+        j["known"], j["note"] = False, f"claimed prior work link did not load: {j['where']}"
+    return j
+
+
+# ---------- write-up ----------
+
+def write_result(R, label, writer, rep, faithful, openinfo, novelty, best):
+    out = REPO / "results" / R.slug
+    out.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(R.lean_path, out / R.lean_path.name)
+    roles = "\n".join(f"- {models.PANEL[m]['label']}: {', '.join(rs)}" for m, rs in R.did.items())
+    srcs = "\n".join(f"- {u}" for u in openinfo.get("sources", [])) or "- (none confirmed)"
+    checks = "\n".join(f"- {'✅' if c['ok'] else '❌'} {c['check']}" for c in rep["checks"])
+    known = ""
+    if novelty.get("known"):
+        known = f"\n> **Note:** a later search found this may already be known: {novelty.get('where')}. {novelty.get('note', '')}\n"
+    (out / "README.md").write_text(f"""# {R.row['problem']}
+
+**Status:** {label} · **Source:** {R.row['source']} · **Field:** {R.row['field']}
+{known}
+## What was proved
+
+{faithful.get('describe') or '(see the Lean file)'}
+
+Lean file: [`{R.lean_path.name}`]({R.lean_path.name}) (also built as `LeanConjectures.{R.module}`).
+Formal statement: `{R.fc.relative_to(FC).as_posix() if R.fc else 'ours'}` in google-deepmind/formal-conjectures at `d0fda09`.
+
+## How it was checked
+
+{checks}
+- Independent statement review ({models.PANEL[faithful.get('_by', writer) or writer]['label'] if faithful.get('_by') else 'model'}): {'faithful' if faithful.get('faithful') else 'issues'}. {faithful.get('issues') or ''}
+
+Reproduce: `lake exe cache get && py -3.12 scripts/verify.py LeanConjectures/{R.lean_path.name}`
+
+## Who did what
+
+Plan picked in the crosscheck: {models.PANEL[best]['label'] if best else '-'}. Lean proof: {models.PANEL[writer]['label']}.
+{roles}
+
+## Why we believe it was open
+
+{srcs}
+
+{openinfo.get('note', '')}
+
+Round log date: {dt.date.today().isoformat()}.
+""", encoding="utf-8")
+    return out
+
+
+
+
+def add_history(line):
+    h = REPO / "HISTORY.md"
+    marker = "One line per round, newest first.\n"
+    text = h.read_text(encoding="utf-8") if h.exists() else "# History\n\n" + marker
+    i = text.find(marker)
+    if i < 0:
+        text, i = text.rstrip() + "\n\n" + marker, len(text.rstrip()) + 2
+    j = i + len(marker)
+    h.write_text(text[:j] + "\n" + line + "\n" + text[j:].lstrip("\n"), encoding="utf-8")
+
+
+def add_lessons(R):
+    if not R.notes:
+        return
+    text = LESSONS.read_text(encoding="utf-8") if LESSONS.exists() else (
+        "# Lessons\n\nShort, reusable notes from earlier rounds. Every round reads the end of this file.\n")
+    text += f"\n## {dt.date.today().isoformat()} {R.slug}\n" + "".join(f"- {clean(n)}\n" for n in R.notes[:8])
+    LESSONS.write_text(text, encoding="utf-8")
+
+
+def update_row(problem, **fields):
+    """Re-read TABLE.md, change one row, write it (caller holds Lock)."""
+    t = read_table()
+    for r in t["rows"]:
+        if r["problem"] == problem:
+            r.update({k.replace("_", " "): clean(v) for k, v in fields.items()})
+    write_table(t)
+
+
+def prebuild(R):
+    """Build the formal-conjectures module once, under the lock, so parallel rounds never race on shared oleans."""
+    targets = ([R.fc_mod] if R.fc_mod else []) + ["LeanConjectures.Check"]
+    with Lock("build", stale_s=5400):
+        p = subprocess.run([verifier.LAKE, "build", *targets], cwd=REPO, capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", env=models.env(), timeout=5400)
+    R.log(f"prebuild {R.fc_mod}: {'ok' if p.returncode == 0 else 'FAILED ' + (p.stdout + p.stderr)[-500:]}")
+    return p.returncode == 0
+
+
+def run(claude_mode="auto", rank=None, push=True, dry=False):
+    with Lock():
+        t = read_table()
+        row = pick(t, rank)
+        if not row:
+            print("nothing queued")
+            return {"result": "idle"}
+        if dry:
+            R = Round(row, claude_allowed(claude_mode), push)
+            print(R.context()[:3000])
+            return {"result": "dry"}
+        prev_status = row["status"]
+        row["status"] = "working"
+        write_table(t)
+    lease = None
+    claude_ok = claude_allowed(claude_mode)
+    if claude_ok and claude_mode == "auto":
+        lease = claim_lease(f"crosscheck:{slug_of(row)}")
+        claude_ok = lease is not None
+    R = Round(row, claude_ok, push)
+    try:
+        return _run(R, prev_status)
+    except Exception as e:  # never leave a row stuck on "working"
+        R.log(f"round crashed: {e!r}")
+        with Lock():
+            update_row(row["problem"], status=prev_status)
+        raise
+    finally:
+        release_lease(lease)
+
+
+def _run(R, prev_status):
+    row = R.row
+    R.log(f"round start: #{row['rank']} {row['problem']} panel={R.panel}")
+    built = prebuild(R)
+
+    openinfo = phase_open(R)
+    if openinfo.get("open") is False and openinfo.get("sources"):
+        with Lock():
+            update_row(row["problem"], status="skip (already solved)",
+                       notes=f"{openinfo.get('solved_by', '')} {openinfo['sources'][0]}")
+            add_history(f"- {dt.date.today().isoformat()} {row['problem']}: skipped, already settled "
+                        f"({openinfo['sources'][0]})")
+            commit(R, f"Skip {R.slug}: already settled")
+        return {"result": "skip", "slug": R.slug}
+
+    sketches = phase_sketch(R, openinfo)
+    best, plans = phase_crosscheck(R, sketches)
+    # Fable leads the Lean work when the pace allows it; otherwise the author of the winning plan does
+    lead = ["claude", "gpt", "gemini"] if R.claude_ok else ["gpt", "gemini"]
+    if best in lead and not R.claude_ok:
+        lead.remove(best)
+        lead.insert(0, best)
+    writer, rep, fj = phase_formalize(R, best, sketches, plans, lead) if (best and built) else (None, None, {})
+    tried = sorted(set(R.did))
+    tried_txt = ", ".join(sorted(set(filter(None, row["models tried"].split(", "))) | set(tried)))
+    today = dt.date.today().isoformat()
+
+    if writer and rep:
+        faithful, by = phase_faithful(R, writer, rep)
+        faithful["_by"] = by
+        kinds = {c["kind"] for c in rep["claims"]}
+        rev = str(faithful.get("label", "partial"))
+        if not faithful.get("faithful"):
+            label = "not verified"
+        elif "negation" in kinds:
+            label = "counterexample"
+        elif "full" in kinds:
+            label = "verified"
+        elif "ours" in kinds and rev in ("verified", "counterexample"):
+            label = rev  # our own statement of the full problem, accepted by the independent review
+        else:
+            label = "partial"
+        novelty = phase_novelty(R, faithful.get("describe", "")) if label != "not verified" else {}
+        with Lock():
+            if label == "not verified":
+                update_row(row["problem"], status=f"failed ({tries(row) + 1} tries)", models_tried=tried_txt,
+                           notes=f"Lean checked, statement review objected: {faithful.get('issues', '')}"[:300])
+                add_history(f"- {today} {row['problem']}: Lean proof by {models.PANEL[writer]['label']} "
+                            "rejected by the independent statement review")
+                keep = False
+            else:
+                write_result(R, label, writer, rep, faithful, openinfo, novelty, best)
+                update_row(row["problem"], status=label + (" (maybe known)" if novelty.get("known") else ""),
+                           models_tried=tried_txt,
+                           notes=f"[result](results/{R.slug}/) {faithful.get('describe', '')}"[:300])
+                add_history(f"- {today} {row['problem']}: **{label}**. {faithful.get('describe', '')[:200]} "
+                            f"Lean proof: {models.PANEL[writer]['label']}; panel: "
+                            f"{', '.join(models.PANEL[m]['label'] for m in tried)}.")
+                keep = True
+            add_lessons(R)
+            commit(R, f"{label}: {R.slug}", keep_lean=keep)
+        return {"result": label, "slug": R.slug, "writer": writer}
+
+    # failed round: record what was tried, push the row down, park it after two failures
+    summary = "; ".join(f"{m}: {(models.extract_json(r.text) or {}).get('summary', '')[:90]}"
+                        for m, r in sketches.items() if r.ok) or "no sketch came back"
+    n = tries(row) + 1 if prev_status.startswith("failed") else 1
+    if R.lean_path.exists():
+        att = REPO / "work" / "attempts"
+        att.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(R.lean_path), str(att / f"{R.stamp}-{R.lean_path.name}"))
+    with Lock():
+        update_row(row["problem"], status="parked" if n >= 2 else f"failed ({n} tries)", models_tried=tried_txt,
+                   notes=f"tried {today}: {summary}"[:300])
+        add_history(f"- {today} {row['problem']}: no verified result "
+                    f"({', '.join(models.PANEL[m]['label'] for m in tried) or 'no model answered'})")
+        add_lessons(R)
+        commit(R, f"Round on {R.slug}: no verified result")
+    return {"result": "failed", "slug": R.slug}
+
+
+def claude_allowed(mode):
+    if mode in ("yes", "no"):
+        return mode == "yes"
+    try:
+        p = subprocess.run(["py", "-3.12", str(PACE), "--lean"], capture_output=True, text=True, timeout=60)
+        j = json.loads(p.stdout.strip().splitlines()[-1])
+        print(f"pace: {j}", flush=True)
+        return bool(j.get("claude"))
+    except Exception as e:
+        print(f"pace check failed ({e}): no Claude this round", flush=True)
+        return False
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    a = sys.argv[1:]
+    mode = a[a.index("--claude") + 1] if "--claude" in a else "auto"
+    rank = int(a[a.index("--rank") + 1]) if "--rank" in a else None
+    res = run(mode, rank=rank, push="--no-push" not in a, dry="--dry" in a)
+    print("ROUND RESULT " + json.dumps(res), flush=True)
