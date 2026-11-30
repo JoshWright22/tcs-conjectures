@@ -11,7 +11,7 @@ The loop works the top row whose status is `queued`, then re-ranks from what it 
 <!-- TABLE START: the loop reads and rewrites the rows between these markers. Keep one row per line. -->
 | rank | problem | source | field | Lean statement | chance | status | models tried | notes |
 | ---: | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | WOWII Conj. 199: tree(G) − 2 ≤ κ(G) ⇒ Hamiltonian path | Graffiti WOWII | graph theory | FC `WrittenOnTheWallII/GraphConjecture199.lean` | Med: Graffiti Hamiltonicity guesses are often false on a mid-size graph; a counterexample is checkable by `decide` | working |  |  |
+| 1 | WOWII Conj. 199: tree(G) − 2 ≤ κ(G) ⇒ Hamiltonian path | Graffiti WOWII | graph theory | FC `WrittenOnTheWallII/GraphConjecture199.lean` | Med: Graffiti Hamiltonicity guesses are often false on a mid-size graph; a counterexample is checkable by `decide` | queued |  |  |
 | 2 | WOWII Conj. 189: max distEven ≤ 1 + σ(G) ⇒ Hamiltonian path | Graffiti WOWII | graph theory | FC `WrittenOnTheWallII/GraphConjecture189.lean` | Med: same shape as 199; counterexample search is cheap | queued |  |  |
 | 3 | WOWII Conj. 133: path(G) ≥ rad(G) + l(G)^{cC4(G)} | Graffiti WOWII | graph theory | FC `WrittenOnTheWallII/GraphConjecture133.lean` | Med: for non-C4-free graphs it reduces to path ≥ rad + 1, a classical-style bound | queued |  | the non-C4-free half alone is a partial result |
 | 4 | WOWII Conj. 40: f(G) ≥ ⌈(p(G)+b(G)+1)/2⌉ | Graffiti WOWII | graph theory | FC `WrittenOnTheWallII/GraphConjecture40.lean` | Med: induced forest vs path cover + bipartite; trees and cycles are easy cases | queued |  |  |
