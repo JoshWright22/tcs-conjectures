@@ -75,7 +75,8 @@ def env():
 
 
 WORKER_NOTE = ("[Unattended tcs-conjectures loop worker. Josh is not watching this thread live: never end with "
-               "NEEDS JOSH or a question, never ask for input; do the task, then end with the requested JSON.]\n\n")
+               "NEEDS JOSH or a question, never ask for input; do the task, then end with the requested JSON. Only stop "
+               "processes you started, by PID; never taskkill by image name (other rounds share this PC).]\n\n")
 
 
 def t3_down(text):

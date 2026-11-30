@@ -44,7 +44,11 @@ RULES = (
     "Lean 4 + Mathlib (Lean v4.33.1, Mathlib v4.33.1, formal-conjectures pinned at d0fda09 under ref/ and as a lake "
     "dependency). Aim for the most notable result you can actually prove; a fully verified result beats an unverified claim. Never claim more "
     "than Lean checks. Never post anything anywhere, never email anyone, never open PRs or issues. Don't touch "
-    "files outside this repo. Heavy searches: keep each under ~10 CPU-minutes. Aim to PROVE something new (a theorem, "
+    "files outside this repo. Long computations are welcome (this whole round runs under the shared-machine scheduler); "
+    "use at most 8 CPU cores and 8 GB RAM at once. Only stop processes you started yourself, by their PID; never "
+    "taskkill by image name (11/29 a worker killed every python.exe on the PC, including two other rounds). "
+    "Aim for NOVEL BREAKTHROUGHS (Josh 11/29: \"you should be trying to make novel breakthroughs\"): a result a "
+    "researcher in the field would cite. Aim to PROVE something new (a theorem, "
     "a new case, a new exact value, a better bound); refuting someone else's claimed proof is not our result (Josh "
     "11/29: \"I'd prefer to actually prove something\"). Read the DOSSIER first: if any item in it already proves "
     "your claim (an AI journal like Ideosphere, a Zenodo note, an SSRN copy, a GitHub Lean repo), pick a different "
@@ -78,7 +82,7 @@ def write_table(t):
         s = r["status"]
         if s.startswith(("verified", "partial", "counterexample")):
             return 0
-        if s.startswith(("queued", "working")):
+        if s.startswith(("deep", "queued", "working")):
             return 1
         if s.startswith("failed"):
             return 2
@@ -103,12 +107,19 @@ def tries(r):
     return int(m.group(1)) if m else 0
 
 
+def campaigns(r):
+    m = re.search(r"deep \((\d+)", r["status"])
+    return int(m.group(1)) if m else 0
+
+
 def pick(t, rank=None):
+    if rank is not None:
+        return next((r for r in t["rows"] if r["rank"] == str(rank)), None)
+    # deep campaigns first: they are the breakthrough attempts (Josh 11/29)
     for r in t["rows"]:
-        if rank is not None:
-            if r["rank"] == str(rank):
-                return r
-            continue
+        if r["status"].startswith("deep") and campaigns(r) < 3:
+            return r
+    for r in t["rows"]:
         if r["status"].startswith("queued") or (r["status"].startswith("failed") and tries(r) < 2):
             return r
     return None
@@ -305,7 +316,7 @@ def phase_sketch(R, openinfo):
     task = ("\nTASK (sketch, independent work): Find the most notable result you can actually prove and get "
             "verified in Lean here: a full proof, a counterexample, or a clearly stated special case / partial result "
             f"(known special cases: {openinfo.get('partial_known', '')}). You may run quick Python searches in "
-            f"{R.work.relative_to(REPO)}/ (create it; keep each under ~10 CPU-minutes). Write your sketch to "
+            f"{R.work.relative_to(REPO)}/ (create it; first runs under ~15 CPU-minutes, the deep campaign below can run for hours). Write your sketch to "
             f"{R.work.relative_to(REPO)}/sketch-<yourname>.md with: (1) the exact claim, (2) kind: full | counterexample | "
             "partial, (3) the proof or the witness, step by step, (4) the Mathlib facts the Lean proof will need, "
             "(5) your honest confidence it formalizes in under 2 hours, (6) frontier: the best previously known result "
@@ -317,7 +328,11 @@ def phase_sketch(R, openinfo):
             "results that would still count, try the strongest first and claim the highest tier you actually proved. "
             "Then end your reply with one JSON object: "
             '{"claim": "...", "kind": "full|counterexample|partial", "confidence": "Low|Med|High", '
-            '"frontier": "<previous best and its URL>", "summary": "<3 lines>"}')
+            '"frontier": "<previous best and its URL>", "summary": "<3 lines>", '
+            '"deep_target": "<if nothing is provable now: the single most notable open target you found with a concrete '
+            'computational or proof route (e.g. decide a specific undecided case that would beat the record), else empty>", '
+            '"deep_route": "<the route: what to run or prove, why it could work, rough CPU-hours>"}\n'
+            "Never answer just 'nothing notable is in reach': if no claim is provable now, name the best deep target.")
     lead = R.lead()
     return {lead: R.ask(lead, "sketch", R.context() + task.replace("<yourname>", lead), timeout_min=40, max_turns=80)}
 
@@ -676,9 +691,78 @@ def run(claude_mode="auto", rank=None, push=True, dry=False):
         release_lease(lease)
 
 
+def deep_campaign(R, prev_status):
+    """A long Fable campaign on one concrete target: hours of compute, a persistent work folder, Lean at the end."""
+    row = R.row
+    n = campaigns({"status": prev_status}) + 1
+    target = re.search(r"DEEP TARGET: (.*?)(?: ROUTE: (.*))?$", row["notes"])
+    tgt, route = (target.group(1), target.group(2) or "") if target else (row["notes"], "")
+    R.log(f"deep campaign {n}/3 on: {tgt[:150]}")
+    import dossier
+    try:
+        R.dossier = dossier.build(row, R.work)
+    except Exception:  # noqa: BLE001
+        R.dossier = ""
+    built = prebuild(R)
+    camp = R.work / "campaign.md"
+    prior = camp.read_text(encoding="utf-8")[-6000:] if camp.exists() else "(first campaign)"
+    rel = R.lean_path.relative_to(REPO).as_posix()
+    prompt = (R.context() + f"""
+TASK (DEEP CAMPAIGN {n} of at most 3, hours of budget): attack this single target until it is settled or you have
+exhausted the route.
+TARGET: {tgt}
+ROUTE: {route}
+Earlier campaigns' log (work/{R.slug}/campaign.md):
+{prior}
+
+How to work:
+- Everything you need from before is in work/{R.slug}/ (scripts, logs, sketches). Build on it; don't redo it.
+- Run the real computation now: SAT/ILP/exhaustive search with symmetry breaking, run for as long as it needs (hours
+  are fine), at most 8 cores and 8 GB RAM. Use a solver that emits a certificate when it proves infeasibility
+  (e.g. cadical/kissat with DRAT/LRAT), so the result can be checked.
+- Every ~30 minutes append a dated progress note to work/{R.slug}/campaign.md (what ran, what it showed, next step).
+- If you settle the target with an explicit witness or a short certificate, write {rel} with the definitions, at
+  least three `example` sanity tests, and `-- CLAIM: ours` / `-- CLAIM: partial` above the theorem, proved with
+  `decide` / `decide +kernel` on the witness, and run `py -3.12 scripts/verify.py {rel}` until it prints VERIFIED.
+  A solver "infeasible" without a Lean-checked certificate is progress for campaign.md, not a result.
+- Before writing the Lean file, re-check the dossier and search once more that the exact claim is not already known.
+End with one JSON object: {{"settled": true|false, "verified": true|false, "claim": "...", "progress": "<3 lines>",
+"next": "<what campaign {n + 1} should do, or empty if the route is exhausted>"}}""")
+    r = R.ask("claude", f"deep{n}", prompt, timeout_min=330, max_turns=800)
+    j = models.extract_json(r.text) or {}
+    with open(camp, "a", encoding="utf-8") as f:
+        f.write(f"\n## Campaign {n} ({dt.datetime.now():%Y-%m-%d %H:%M})\n{j.get('progress', r.text[-1500:])}\n"
+                f"Next: {j.get('next', '')}\n")
+    tried_txt = ", ".join(sorted(set(filter(None, row["models tried"].split(", "))) | set(R.did)))
+    if built and R.lean_path.exists():
+        rep_ = verifier.verify(R.lean_path)
+        R.log(f"deep verify: {'VERIFIED' if rep_['ok'] else 'not verified'}")
+        if rep_["ok"]:
+            return finish(R, "claude", rep_, {"sources": [], "note": "open check done when the campaign was set up"},
+                          "claude", tried_txt)
+    nxt = (j.get("next") or "").strip()
+    with Lock():
+        if nxt and n < 3:
+            update_row(row["problem"], status=f"deep ({n} campaigns)", models_tried=tried_txt,
+                       notes=f"DEEP TARGET: {tgt} ROUTE: {nxt}"[:600])
+        else:
+            update_row(row["problem"], status="parked", models_tried=tried_txt,
+                       notes=f"deep target not settled after {n} campaigns: {tgt}"[:400])
+        add_history(f"- {dt.date.today().isoformat()} {row['problem']}: deep campaign {n} (Claude Fable 5.2): "
+                    f"{(j.get('progress') or 'no report')[:220]}")
+        commit(R, f"Deep campaign {n} on {R.slug}")
+    return {"result": "deep", "slug": R.slug, "campaign": n}
+
+
 def _run(R, prev_status):
     row = R.row
     R.log(f"round start: #{row['rank']} {row['problem']} panel={R.panel}")
+    if prev_status.startswith("deep"):
+        if "claude" not in R.panel:
+            with Lock():
+                update_row(row["problem"], status=prev_status)
+            return {"result": "requeued", "slug": R.slug}
+        return deep_campaign(R, prev_status)
     # phase 0, free: is another AI effort already on it? (Josh 11/29: "make sure we arent wasting compute on things
     # others are regularlly tackling")
     import crowd
@@ -733,6 +817,23 @@ def _run(R, prev_status):
 
     if writer and rep:
         return finish(R, writer, rep, openinfo, best, tried_txt)
+
+    # no proof this round: if the lead named a concrete breakthrough target, it becomes a deep campaign
+    for m, r in sketches.items():
+        j = (models.extract_json(r.text) if r.ok else None) or {}
+        if j.get("deep_target"):
+            if R.lean_path.exists():
+                att = REPO / "work" / "attempts"
+                att.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(R.lean_path), str(att / f"{R.stamp}-{R.lean_path.name}"))
+            with Lock():
+                update_row(row["problem"], status="deep (0 campaigns)", models_tried=tried_txt,
+                           notes=f"DEEP TARGET: {j['deep_target']} ROUTE: {j.get('deep_route', '')}"[:600])
+                add_history(f"- {today} {row['problem']}: no proof yet; deep campaign queued on "
+                            f"{j['deep_target'][:200]}")
+                add_lessons(R)
+                commit(R, f"Queue deep campaign on {R.slug}")
+            return {"result": "deep queued", "slug": R.slug}
 
     # failed round: record what was tried, push the row down, park it after two failures
     summary = "; ".join(f"{m}: {(models.extract_json(r.text) or {}).get('summary', '')[:90]}"
