@@ -2,7 +2,6 @@
 
     py -3.12 scripts/site_gen.py
 """
-import html
 import json
 import re
 import sys

@@ -84,7 +84,7 @@ def main(path, kind=None):
     else:
         order = (["claude"] if claude_ok() else []) + ["gemini", "gpt"]  # Josh 11/29: Fable, then Gemini, then GPT
         for m in [x for x in order if models.available(x)]:
-            r = models.call(m, brief(kind, text), f"loop repair ({kind})", timeout_min=40, max_turns=60)
+            r = models.call(m, brief(kind, text), f"loop repair ({kind})", timeout_min=40, max_turns=60, git=True)
             if r.ok:
                 rec.update({"by": m, "reply": (models.extract_json(r.text) or {"raw": r.text[-400:]})})
                 break

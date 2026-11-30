@@ -49,6 +49,10 @@ def available(name):
         return True
 
 
+# only the scout and the repair agent commit (round agents never do)
+GIT_TOOLS = ",Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git pull:*),Bash(git log:*)"
+
+
 @dataclass
 class Reply:
     model: str
@@ -68,14 +72,14 @@ def env():
     return e
 
 
-def call(name, prompt, title, timeout_min=30, max_turns=60, log=None):
+def call(name, prompt, title, timeout_min=30, max_turns=60, log=None, git=False):
     """Run one model on one prompt (it may use tools in the repo). Never raises."""
     spec = PANEL[name]
     t0 = time.time()
     try:
         if spec["kind"] == "claude":
             cmd = ["claude", "-p", "--model", spec["model"], "--max-turns", str(max_turns),
-                   "--allowedTools", CLAUDE_TOOLS, "--output-format", "text"]
+                   "--allowedTools", CLAUDE_TOOLS + (GIT_TOOLS if git else ""), "--output-format", "text"]
             p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, encoding="utf-8",
                                errors="replace", cwd=REPO, env=env(), timeout=timeout_min * 60, shell=False)
             text = p.stdout.strip()

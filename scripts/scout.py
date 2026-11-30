@@ -113,7 +113,7 @@ def main(force=False):
     try:
         STAMP.parent.mkdir(parents=True, exist_ok=True)
         STAMP.write_text(json.dumps({"t": time.time()}), encoding="utf-8")
-        r = models.call("claude", prompt(), "scout", timeout_min=120, max_turns=200)
+        r = models.call("claude", prompt(), "scout", timeout_min=120, max_turns=200, git=True)
         out = rnd.STATE / f"scout-{dt.datetime.now():%Y%m%d-%H%M}.md"
         out.write_text(r.text, encoding="utf-8")
         j = models.extract_json(r.text) or {}

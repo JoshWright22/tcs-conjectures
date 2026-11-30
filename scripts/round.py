@@ -56,7 +56,7 @@ def read_table():
     marker_line, rest = rest.split("\n", 1)
     body, tail = rest.split("<!-- TABLE END -->", 1)
     lines = [l for l in body.strip().splitlines() if l.strip()]
-    header, sep, rows = lines[0], lines[1], lines[2:]
+    header, rows = lines[0], lines[2:]  # lines[1] is the |---| separator
     cols = [c.strip() for c in header.strip("|").split("|")]
     parsed = []
     for r in rows:
@@ -291,8 +291,14 @@ def phase_sketch(R, openinfo):
             f"{R.work.relative_to(REPO)}/ (create it; keep each under ~10 CPU-minutes). Write your sketch to "
             f"{R.work.relative_to(REPO)}/sketch-<yourname>.md with: (1) the exact claim, (2) kind: full | counterexample | "
             "partial, (3) the proof or the witness, step by step, (4) the Mathlib facts the Lean proof will need, "
-            "(5) your honest confidence it formalizes in under 2 hours. Then end your reply with one JSON object: "
-            '{"claim": "...", "kind": "full|counterexample|partial", "confidence": "Low|Med|High", "summary": "<3 lines>"}')
+            "(5) your honest confidence it formalizes in under 2 hours, (6) frontier: the best previously known result "
+            "on this exact question and its URL. Falsify first: before you propose a claim, test it by exact or "
+            "exhaustive computation on every case small enough to run, and say in the sketch what you ran and what "
+            "it showed. A partial result counts only if it is a case the source names as open, a strict extension of "
+            "the best known range, a counterexample, or a new exact value of a tabulated quantity; otherwise say that "
+            "nothing notable is in reach. Then end your reply with one JSON object: "
+            '{"claim": "...", "kind": "full|counterexample|partial", "confidence": "Low|Med|High", '
+            '"frontier": "<previous best and its URL>", "summary": "<3 lines>"}')
     prompts = {m: R.context() + task.replace("<yourname>", m) for m in R.panel}
     return R.parallel("sketch", prompts, timeout_min=40, max_turns=60)
 
@@ -385,7 +391,11 @@ def phase_faithful(R, writer, rep):
             "says (full = the original problem, negation = its disproof, ours = the authors' own Lean statement of the "
             "full original problem, partial = a genuine special case of it)? For `ours`, compare every definition "
             "with the source paper line by line, and use label verified (or counterexample) only if it is the full problem. "
-            "(2) are there hypotheses that make it vacuous or trivial, or definitions that change the meaning? "
+            "(2) are there hypotheses that make it vacuous or trivial, or definitions that change the meaning? Do not "
+            "judge this by reading alone: where you can, write a scratch Lean file under work/ that imports the "
+            "module and checks with `example ... := by decide` (or `#eval`) that each definition gives the known "
+            "value on a small standard case, and that the theorem's hypotheses can all hold at once; run it with "
+            "`lake env lean <file>` and report what passed and what failed in `issues`. "
             "(3) a one-sentence plain description of what is proved, suitable for a README. End with one JSON object: "
             '{"faithful": true|false, "label": "verified|partial|counterexample", "describe": "...", "issues": "..."}'
             f"\n\nClaims found by the verifier: {json.dumps(claims)}\n\n```lean\n{R.lean_path.read_text(encoding='utf-8')}\n```")

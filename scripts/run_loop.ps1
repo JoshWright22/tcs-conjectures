@@ -86,7 +86,7 @@ function StartRound($useFF) {
         if ($useFF) {
             # firefighter thread 11/29 (01704da5): declare the 12 GB peak so two rounds never grow to 24 GB together;
             # --request-id so a retry never queues a second copy; --evict never (Lean rounds can't checkpoint)
-            & $ff run --minutes 180 --ram 12 --request-id "tcs-round-$id" --name "tcs-conjectures round" --project lean-conjectures --evict never --bid 2 -- py -3.12 scripts\round.py *>&1 | Out-File -Encoding utf8 $out
+            & $ff run --minutes 180 --ram 6 --request-id "tcs-round-$id" --name "tcs-conjectures round" --project lean-conjectures --evict never --bid 2 -- py -3.12 scripts\round.py *>&1 | Out-File -Encoding utf8 $out
         } else {
             & py -3.12 scripts\round.py *>&1 | Out-File -Encoding utf8 $out
         }
