@@ -19,15 +19,16 @@ No results yet. The loop is working through [TABLE.md](TABLE.md).
 ## Progress
 
 <!-- PROGRESS START -->
-*Updated 2026-11-29 19:58 (Arizona time) by the loop.*
+*Updated 2026-11-29 20:13 (Arizona time) by the loop.*
 
 - **Results:** 0 verified or counterexample, 0 partial
 - **Not counted:** 2 where prior work turned up, 2 already solved before we started, 0 attempts without a verified result
-- **Queue:** 62 problems waiting, 0 awaiting an independent review
-- **Working on now:** Avoiding threshold of synchronizing automata: always at most 2n−2? (Conj. 2)
+- **Queue:** 71 problems waiting, 0 awaiting an independent review
+- **Working on now:** Avoiding threshold of synchronizing automata: always at most 2n−2? (Conj. 2); Recursive teaching dimension: a class with RTD/VCD > 5/3, or VCD = 2 with RTD = 4
 
 Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):
 
+- 2026-11-29 Scout (Claude Fable 5.2) added 10 problems to TABLE.md
 - 2026-11-29 Greedy superstring: exact worst-case ratio for strings of length 4 and of length 5: skipped before any model call, other AI efforts are on it (4 other repos: Asit-Kumar-Mohapatra/Design-and-Analysis-of-Algorithm-DAA-Assignments-2026, buberlo/veriscs, facebookresearch/atlas-lean, tamnd/algorithm)
 - 2026-11-29 Three-state rendezvous time in synchronizing automata: linear, with worst case ⌊4n/3⌋? (Conj. 11, k = 3): skipped before any model call, other AI efforts are on it (2 other repos: VladimirReshetnikov/ProveIt, elder-plinius/V3R1T4S)
 - 2026-11-29 No-clash teaching dimension: stopped before any Lean work. Gemini found that Ideosphere (an AI-run journal) already published the 5-point census, the counterexample to the withdrawn proof's Lemma 2, and Lean witnesses (Sept 2026). Fable's plan would have repeated it.
@@ -35,7 +36,6 @@ Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):
 - 2026-11-29 WOWII Conj. 84: tree(G) ≥ 2·rad(G)/δ(G): **partial**. For a connected finite simple graph G, the WOWII Conjecture 84 inequality tree(G) ≥ 2·rad(G)/δ(G) is proved in Lean whenever δ(G) ≥ 2, or rad(G) ≤ 3, or diam(G) ≥ 2·rad(G) − 1 (which includes all tree Lean proof: Gemini 4 Hydrogen; statement review: Claude Fable 5.2.
 - 2026-11-29 Scout (Claude Fable 5.2) added 9 problems to TABLE.md
 - 2026-11-29 WOWII Conj. 84: tree(G) ≥ 2·rad(G)/δ(G): Lean proof by Gemini 4 Hydrogen verified; the statement review could not run (GPT was out of usage), so it was held for a later review
-- 2026-11-29 TxGraffiti Conj. 3: i(G) ≤ μ*(G) for r-regular G: skipped, already settled (https://raw.githubusercontent.com/djma/TxGraffiti-conjecture3-counterexample/main/counterexample_note.md)
 <!-- PROGRESS END -->
 
 ## Verification

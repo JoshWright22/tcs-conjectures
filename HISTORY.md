@@ -2,6 +2,7 @@
 
 One line per round, newest first.
 
+- 2026-11-29 Scout (Claude Fable 5.2) added 10 problems to TABLE.md
 - 2026-11-29 Greedy superstring: exact worst-case ratio for strings of length 4 and of length 5: skipped before any model call, other AI efforts are on it (4 other repos: Asit-Kumar-Mohapatra/Design-and-Analysis-of-Algorithm-DAA-Assignments-2026, buberlo/veriscs, facebookresearch/atlas-lean, tamnd/algorithm)
 - 2026-11-29 Three-state rendezvous time in synchronizing automata: linear, with worst case ⌊4n/3⌋? (Conj. 11, k = 3): skipped before any model call, other AI efforts are on it (2 other repos: VladimirReshetnikov/ProveIt, elder-plinius/V3R1T4S)
 - 2026-11-29 No-clash teaching dimension: stopped before any Lean work. Gemini found that Ideosphere (an AI-run journal) already published the 5-point census, the counterexample to the withdrawn proof's Lemma 2, and Lean witnesses (Sept 2026). Fable's plan would have repeated it.
