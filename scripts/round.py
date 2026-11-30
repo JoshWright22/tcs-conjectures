@@ -22,6 +22,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -943,11 +944,26 @@ def finish(R, writer, rep, openinfo, best, tried_txt):
     return {"result": label, "slug": R.slug, "writer": writer}
 
 
+REVIEW_RETRY_MIN = 30
+
+
 def review_pending(claude_mode="auto", push=True):
     """Finish a 'needs review' row once an independent reviewer is available. None when there is nothing to do."""
     t = read_table()
     rows = [r for r in t["rows"] if r["status"].startswith("needs review")]
+    # Josh 11/30: "make sure the lean dispatcher optimizes for time spent actually working on the problems". A review
+    # nobody could answer is retried at most every REVIEW_RETRY_MIN, so rounds go to real problems in between (229
+    # rounds on 11/30 only retried one stuck review).
+    tried = STATE / "review-tried.json"
+    try:
+        last = json.loads(tried.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        last = {}
+    now = time.time()
+    rows = [r for r in rows if now - last.get(slug_of(r), 0) > REVIEW_RETRY_MIN * 60]
     for row in rows:
+        last[slug_of(row)] = now
+        tried.write_text(json.dumps(last), encoding="utf-8")
         m = re.search(r"Lean-verified by (\w+)", row["notes"])
         writer = m.group(1) if m else "gemini"
         claude_ok = claude_allowed(claude_mode)
@@ -964,8 +980,11 @@ def review_pending(claude_mode="auto", push=True):
                     update_row(row["problem"], status="failed (1 tries)", notes="Lean file no longer verifies")
                     commit(R, f"Review: {R.slug} no longer verifies")
                 return {"result": "failed", "slug": R.slug}
-            return finish(R, writer, rep, {"sources": [], "note": "open check done in the first round"}, writer,
-                          row["models tried"])
+            res = finish(R, writer, rep, {"sources": [], "note": "open check done in the first round"}, writer,
+                         row["models tried"])
+            if res.get("repeat"):
+                continue  # still no reviewer: this round works on a problem instead
+            return res
         finally:
             release_lease(lease)
     return None
