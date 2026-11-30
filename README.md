@@ -21,12 +21,12 @@ Curated by Josh Wright with Claude Fable 5.2, Claude Opus 5.5, GPT-6.2 and Gemin
 ## Progress
 
 <!-- PROGRESS START -->
-*Updated 2026-11-30 09:35 (Arizona time) by the loop.*
+*Updated 2026-11-30 09:46 (Arizona time) by the loop.*
 
 - **Results:** 0 verified or counterexample, 1 partial
 - **Not counted:** 3 where prior work turned up, 32 already solved before we started, 1 attempts without a verified result
-- **Queue:** 42 problems waiting, 0 awaiting an independent review
-- **Working on now:** Labeled sample compression of size exactly d for VC dimension d, on small domains; Additive squares over 4 or 5 integers: avoidable?; Degree vs sensitivity exponent: improve log₃6 ≈ 1.631 (upper limit 2)
+- **Queue:** 41 problems waiting, 0 awaiting an independent review
+- **Working on now:** Labeled sample compression of size exactly d for VC dimension d, on small domains; Additive squares over 4 or 5 integers: avoidable?; Degree vs sensitivity exponent: improve log₃6 ≈ 1.631 (upper limit 2); Block sensitivity versus sensitivity separation: beat bs = (2/3)s^2 - (1/3)s (Ambainis-Sun), or the exact maximum of bs for s = 3, 4
 
 Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):
 
