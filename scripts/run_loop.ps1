@@ -55,6 +55,7 @@ function FFHealthy {
     if (-not (Test-Path $ff)) { return $false }
     if ((Test-Path $ffBroken) -and ((Get-Date) - (Get-Item $ffBroken).LastWriteTime).TotalMinutes -lt 30) { return $false }
     $p = Start-Process -FilePath $ff -ArgumentList 'status' -NoNewWindow -PassThru -RedirectStandardOutput (Join-Path $state "ff-status.txt") -RedirectStandardError (Join-Path $state "ff-status.err")
+    $null = $p.Handle   # without the handle cached, ExitCode reads empty after WaitForExit (19:03 11/29)
     if (-not $p.WaitForExit(60000)) { try { $p.Kill() } catch {}; Say "firefighter status hung 60 s: running rounds directly"; return $false }
     if ($p.ExitCode -ne 0) { Say "firefighter status exit $($p.ExitCode): running rounds directly"; return $false }
     if (Test-Path $ffBroken) { Remove-Item $ffBroken -Force; Say "firefighter healthy again: rounds go through it" }
