@@ -46,14 +46,26 @@ def terms(row):
     f = rnd.fc_file(row)
     if f and f.exists():
         text = f.read_text(encoding="utf-8", errors="replace")
-        out += re.findall(r"@\[category research open[^\]]*\]\s*theorem\s+([^\s:({\[]+)", text)[:3]
-        out.append(f.stem)
+        # only distinctive names: `conjecture_2`, `erdos_10`-style short names and bare file numbers (203, 3, 135508)
+        # matched ClickHouse, WebKit and thousands of unrelated repos in the 11/29 sweep
+        names = re.findall(r"@\[category research open[^\]]*\]\s*theorem\s+([^\s:({\[]+)", text)[:3]
+        out += [n for n in names if len(n) >= 10 and not re.fullmatch(r"(conjecture|variants|problem)[\w.]*", n, re.I)]
+        if not f.stem.isdigit() and len(f.stem) >= 8:
+            out.append(f.stem)
+        folder = f.parent.name
+        if folder == "OEIS" and f.stem.isdigit():
+            out.append("A" + f.stem.zfill(6))  # the OEIS id itself
+        elif folder == "ErdosProblems" and f.stem.isdigit():
+            out.append(f"erdos_{f.stem}")
     blob = " ".join([row.get("source", ""), row.get("open check", ""), row.get("notes", "")])
     out += sorted(set(re.findall(r"\b(\d{4}\.\d{4,5})\b", blob)))[:3]
+    import unicodedata
     name = re.split(r"[:?(]", row["problem"])[0]
+    name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()  # Erdős -> Erdos
     name = re.sub(r"[^A-Za-z0-9' -]", " ", name)
     words = [w for w in name.split() if len(w) > 2][:6]
-    if len(words) >= 2:
+    alpha = [w for w in words if not w.isdigit() and len(w) > 3]
+    if len(words) >= 2 and len(alpha) >= 2:  # "Erdos 203" alone matches every repo with a 203 in it
         out.append('"' + " ".join(words) + '"')
     seen, uniq = set(), []
     for t in out:
@@ -77,7 +89,8 @@ def check(row):
     kw = keywords(row)
     for t in terms(row):
         generic = bool(re.fullmatch(r"\d{4}\.\d{4,5}", t))  # an arXiv id is cited by every paper-list repo
-        for r in gh(["search", "code", t, "--limit", "30", "--json", "repository,path"]):
+        q = t if t.startswith("\"") else f"\"{t}\""  # exact: GitHub splits Finite.Equation677_... into Finite, ...
+        for r in gh(["search", "code", q, "--limit", "30", "--json", "repository,path"]):
             repo, path = r["repository"]["nameWithOwner"], r["path"]
             if repo in (OURS, UPSTREAM) or not WORKY.search(path):
                 continue
@@ -87,16 +100,18 @@ def check(row):
             evidence.append(f"code {repo}/{path}")
         time.sleep(7)  # code search: 10 requests a minute
         for kind in ("prs", "issues"):
-            for r in gh(["search", kind, t, "--limit", "30", "--updated", f">={since}",
+            for r in gh(["search", kind, q, "--limit", "30", "--updated", f">={since}",
                          "--json", "repository,title,state,updatedAt,url"]):
                 repo = r["repository"]["nameWithOwner"]
                 if repo == OURS:
                     continue
-                if generic and not any(k in r["title"].lower() for k in kw):
+                title = r["title"].lower()
+                if t.strip("\"").lower() not in title and not (sum(k in title for k in kw) >= min(2, len(kw)) and kw):
                     continue
                 if repo == UPSTREAM:
                     if kind == "prs":
-                        upstream_prs.append(f"{r['state']} {r['url']} {r['title'][:80]}")
+                        if re.search(r"prove|proof|solv|disprov|counterexample|partial|resolv|settle", title):  # not statement fixes
+                            upstream_prs.append(f"{r['state']} {r['url']} {r['title'][:80]}")
                     continue
                 repos.add(repo)
                 evidence.append(f"{kind[:-1]} {r['url']} ({r['state']}, {r['updatedAt'][:10]})")
