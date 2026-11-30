@@ -2,6 +2,7 @@
 
 One line per round, newest first.
 
+- 2026-11-29 Disjoint Golomb rulers: new exact values of H(I,J): no verified result (Claude Fable 5.2)
 - 2026-11-29 Crowd sweep: 27 queued problems skipped because other AI efforts are already working on them (GitHub search; details in crowd.jsonl)
 - 2026-11-29 Degree vs sensitivity exponent: improve log₃6 ≈ 1.631 (upper limit 2): no verified result (Claude Fable 5.2, Gemini 4 Hydrogen)
 - 2026-11-29 Karmarkar–Karp differencing on three machines: exact worst-case ratio between 7/6 and 11/9: skipped, already settled (https://doi.org/10.5281/zenodo.24635374)
