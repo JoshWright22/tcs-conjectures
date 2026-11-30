@@ -616,6 +616,19 @@ def run(claude_mode="auto", rank=None, push=True, dry=False):
 def _run(R, prev_status):
     row = R.row
     R.log(f"round start: #{row['rank']} {row['problem']} panel={R.panel}")
+    # phase 0, free: is another AI effort already on it? (Josh 11/29: "make sure we arent wasting compute on things
+    # others are regularlly tackling")
+    import crowd
+    c = crowd.check(row)
+    R.log(f"crowd check: {'CROWDED' if c['crowded'] else 'clear'} ({crowd.summary(c)})")
+    if c["crowded"]:
+        with Lock():
+            update_row(row["problem"], status="skip (others on it)",
+                       notes=f"crowd check {dt.date.today()}: {crowd.summary(c)}"[:300])
+            add_history(f"- {dt.date.today().isoformat()} {row['problem']}: skipped before any model call, other AI "
+                        f"efforts are on it ({crowd.summary(c)[:200]})")
+            commit(R, f"Skip {R.slug}: others are working on it")
+        return {"result": "skip", "slug": R.slug}
     built = prebuild(R)
 
     openinfo = phase_open(R)
