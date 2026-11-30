@@ -64,6 +64,12 @@ conjectures-lean, The-Last-Math-Competition, solved-conjectures, ProveIt, V3R1T4
 search GitHub (code, PRs, issues) and the web for AI or Lean work on it in the last 90 days; drop it if anyone is on
 it. Problems already stated in formal-conjectures are almost always crowded: prefer problems with no Lean statement.
 Every row you return is checked again by scripts/crowd.py and dropped if crowded, so don't waste effort on those.
+crowd.py searches GitHub for the first words of the row name (up to the first ":", "?" or "("), so start each name
+with the problem's distinctive technical term ("Tape merge optimality ...", not "Merging two sorted lists ...", which
+matches every LeetCode repo and gets a good row dropped). Test a row before returning it:
+`py -3.12 -c "import sys; sys.path.insert(0,'scripts'); import crowd; print(crowd.summary(crowd.check({{'problem': '<name>', 'source': '<source>', 'open check': '', 'notes': '', 'Lean statement': 'ours'}})))"`.
+To open a source yourself when no fetch tool is available: `curl -s "https://export.arxiv.org/api/query?id_list=<id>"`
+returns the abstract, and `https://en.wikipedia.org/w/index.php?title=<Page>&action=raw` returns page text.
 {("FOCUS FOR THIS RUN: " + focus + chr(10)) if focus else ""}
 TASKS (use web search and fetch heavily; open real sources):
 1. Find 5-10 NEW open problems in TCS / AI theory where a few hours of multi-model work could give a real new result
