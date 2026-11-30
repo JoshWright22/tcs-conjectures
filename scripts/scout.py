@@ -72,11 +72,15 @@ To open a source yourself when no fetch tool is available: `curl -s "https://exp
 returns the abstract, and `https://en.wikipedia.org/w/index.php?title=<Page>&action=raw` returns page text.
 {("FOCUS FOR THIS RUN: " + focus + chr(10)) if focus else ""}
 TASKS (use web search and fetch heavily; open real sources):
-1. Find 5-10 NEW open problems in TCS / AI theory where a few hours of multi-model work could give a real new result
-   (a counterexample, a small case, a special case, a better constant). Sources: COLT open problems, recent arXiv
-   cs.CC/cs.DS/cs.LG/cs.DM/cs.GT/cs.IT/cs.FL "conjecture"/"open problem", TCS Stack Exchange, Open Problem Garden,
-   workshop open-problem lists, ref/formal-conjectures/FormalConjectures TCS entries. Check each is still open with two
-   sources (the paper and a citation search). Prefer ones not famous and not worked by other AI efforts.
+1. Find 5-10 NEW open problems in TCS / AI theory that are RENOWNED but that no AI or Lean effort is working on
+   (Josh 11/30: "we want our lean to work on popular renown projects that arent being workedd on not just working on
+   small things"). Renowned means a named conjecture or open problem that researchers know: stated in a survey,
+   textbook, Wikipedia's lists of unsolved problems in computer science, a famous open-problem list (COLT open problems,
+   Open Problem Garden, Aaronson / Lipton-Regan / Kalai blog problems, Simons or Dagstuhl workshop lists), or a paper
+   cited 50+ times. Skip one-paper curiosities and small tabulated values nobody cites. Uncrowded still applies: drop it
+   if another AI or Lean effort has touched it in the last 90 days. For each, the goal is a result a researcher in that
+   field would cite: a counterexample, a new case of the famous statement, a better bound or constant. Check each is
+   still open with two sources (the paper and a citation search).
 2. Look for what's new in AI-for-math and automated research (provers, search methods, verification tricks) that our
    loop (scripts/round.py) should adopt; write findings and a ranked list of changes to work/briefs/scout-{today}.md.
 3. Optionally make ONE small, clearly beneficial change under scripts/ (a better prompt, a missing check). Only commit
@@ -87,7 +91,8 @@ TASKS (use web search and fetch heavily; open real sources):
 End your reply with one JSON object:
 {{"rows": [{{"problem": "<short name: what is asked>", "source": "<paper + URL>", "field": "...",
   "Lean statement": "<FC `path.lean` or ours>", "chance": "Low|Med|High: <one-line reason>",
-  "open check": "<two URLs>", "notes": "<the most notable result we could prove>"}}],
+  "open check": "<two URLs>", "notes": "<the most notable result we could prove>",
+  "renown": "High|Med|Low: <why researchers know it: named conjecture, survey, citations>"}}],
  "changed_scripts": "<commit sha or empty>", "summary": "<3 lines>"}}"""
 
 
@@ -99,8 +104,12 @@ def add_rows(rows):
                "notes": x.get("notes", ""), "Lean statement": x.get("Lean statement", "ours")}
         c = crowd.check(row)
         print(("CROWDED, dropped: " if c["crowded"] else "clear: ") + row["problem"][:70] + " :: " + crowd.summary(c))
-        if not c["crowded"]:
-            kept.append(x)
+        if c["crowded"]:
+            continue
+        if str(x.get("renown", "")).lower().startswith("low"):
+            print("not renowned, dropped: " + row["problem"][:70])  # Josh 11/30: renowned problems, not small things
+            continue
+        kept.append(x)
     rows = kept
     with rnd.Lock():
         t = rnd.read_table()
@@ -115,6 +124,8 @@ def add_rows(rows):
             row = {c: "" for c in t["cols"]}
             row.update({k: rnd.clean(v) for k, v in x.items() if k in t["cols"]})
             row.update({"problem": name, "status": "queued", "rank": "999", "models tried": ""})
+            if x.get("renown"):
+                row["notes"] = rnd.clean(f"renown: {x['renown']}. {row.get('notes', '')}")
             t["rows"].append(row)
             have.add(name.lower()[:40])
             added += 1

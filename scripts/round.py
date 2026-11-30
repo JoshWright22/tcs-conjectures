@@ -120,10 +120,13 @@ def pick(t, rank=None):
     for r in t["rows"]:
         if r["status"].startswith("deep") and campaigns(r) < 3:
             return r
-    for r in t["rows"]:
-        if r["status"].startswith("queued") or (r["status"].startswith("failed") and tries(r) < 2):
-            return r
-    return None
+    ready = [r for r in t["rows"]
+             if r["status"].startswith("queued") or (r["status"].startswith("failed") and tries(r) < 2)]
+    # Josh 11/30: "popular renown projects that arent being workedd on not just working on small things": rows the
+    # scout marked renown High go first, then Med, then the rest, keeping table order within each group
+    order = {"high": 0, "med": 1}
+    ready.sort(key=lambda r: order.get((re.search(r"renown:\s*(\w+)", r.get("notes", ""), re.I) or [None, ""])[1].lower(), 2))
+    return ready[0] if ready else None
 
 
 def slug_of(row):
