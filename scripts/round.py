@@ -352,7 +352,10 @@ def phase_formalize(R, best, sketches, plans, lead_order):
                "- No Lean statement exists: import what you need from Mathlib, define the objects of the source paper "
                "as plainly and literally as you can (an independent model will compare your definitions with the "
                "paper), and put `-- CLAIM: ours` above a theorem stating the problem's answer in full, or "
-               "`-- CLAIM: partial` above a special case / weaker result. Keep definitions short and standard.\n")
+               "`-- CLAIM: partial` above a special case / weaker result. Keep definitions short and standard. Before "
+               "any proof, add at least three `example` sanity tests that pin your definitions to values the source "
+               "or a standard case gives (e.g. `example : sensitivity orFn3 = 3 := by decide`); the verifier rejects "
+               "a file with our own statement and fewer than three.\n")
             +
             "- No sorry, admit, axiom, native_decide, implemented_by. `decide` / `decide +kernel` are fine.\n"
             "- Then run `py -3.12 scripts/verify.py " + rel + "` and fix whatever fails. Done means it prints VERIFIED.\n"

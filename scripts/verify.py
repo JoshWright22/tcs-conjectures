@@ -82,7 +82,13 @@ def verify(path):
     check("no sorry/admit/axiom/native_decide", not bad, ", ".join(bad))
     cl = claims(text)
     report["claims"] = [{"kind": k, "fc": f, "theorem": n} for k, f, n in cl]
-    check("has at least one CLAIM", bool(cl), "add a '-- CLAIM: full|negation|partial' line above each result")
+    check("has at least one CLAIM", bool(cl), "add a '-- CLAIM: full|negation|partial|ours' line above each result")
+    own_defs = not re.search(r"^\s*(?:public\s+)?import\s+FormalConjectures", text, flags=re.M)
+    if own_defs and any(k in ("ours", "partial") for k, _, _ in cl):
+        # our own statement: definitions must be pinned by tests (Fable research 11/29: a Lean statement can
+        # type-check while changing the meaning; model review alone catches about 92%)
+        n_ex = len(re.findall(r"^\s*example\b", code, flags=re.M))
+        check("at least 3 `example` sanity tests for our own definitions", n_ex >= 3, f"found {n_ex}")
 
     mod = module_of(path)
     # lake build compiles the file and whatever formal-conjectures modules it imports
