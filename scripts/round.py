@@ -334,7 +334,17 @@ def phase_sketch(R, openinfo):
             '"deep_route": "<the route: what to run or prove, why it could work, rough CPU-hours>"}\n'
             "Never answer just 'nothing notable is in reach': if no claim is provable now, name the best deep target.")
     lead = R.lead()
-    return {lead: R.ask(lead, "sketch", R.context() + task.replace("<yourname>", lead), timeout_min=40, max_turns=80)}
+
+    def more(text):
+        j = models.extract_json(text) or {}
+        if (j.get("claim") and "no claim" not in str(j.get("claim")).lower()) or j.get("deep_target"):
+            return None
+        return ("You stopped before reaching a claim or a deep target. Don't conclude yet: run the concrete attempts you "
+                "listed (bigger searches, the other constructions, the proof route you judged unlikely), at least two "
+                "more, then end with the same JSON. If a provable claim is still out of reach, the JSON must name the "
+                "single most notable open target you found as deep_target, with deep_route.")
+    return {lead: R.ask(lead, "sketch", R.context() + task.replace("<yourname>", lead), timeout_min=60, max_turns=120,
+                        keep_going=more, nudges=2)}
 
 
 def phase_crosscheck(R, sketches):
@@ -421,7 +431,19 @@ def phase_formalize(R, best, sketches, plans, lead_order):
         if attempts:
             prompt += ("\n\nA previous attempt by " + attempts[-1][0] + " did not verify. Its notes and the current "
                        f"file are your starting point; the verifier output:\n{attempts[-1][1][-4000:]}")
-        r = R.ask(m, f"formalize{i + 1}", prompt, timeout_min=75 if m == "claude" else 60, max_turns=150)
+        def more(text):
+            if not R.lean_path.exists():
+                return ("The Lean file does not exist yet. Write it now and keep iterating with the compiler and "
+                        f"`py -3.12 scripts/verify.py {rel}` until it prints VERIFIED. If the full claim will not go "
+                        "through, prove the strongest honest special case and mark it partial.")
+            rep_ = verifier.verify(R.lean_path)
+            if rep_["ok"]:
+                return None
+            bad = json.dumps([c for c in rep_["checks"] if not c["ok"]], ensure_ascii=False)[-3500:]
+            return ("Not verified yet. Keep fixing the file; these verifier checks fail:\n" + bad +
+                    "\nIterate until verify.py prints VERIFIED, then end with the same JSON.")
+        r = R.ask(m, f"formalize{i + 1}", prompt, timeout_min=75 if m == "claude" else 60, max_turns=150,
+                  keep_going=more, nudges=3)
         j = models.extract_json(r.text) or {}
         for lesson in j.get("lessons") or []:
             R.notes.append(str(lesson))
@@ -728,7 +750,13 @@ How to work:
 - Before writing the Lean file, re-check the dossier and search once more that the exact claim is not already known.
 End with one JSON object: {{"settled": true|false, "verified": true|false, "claim": "...", "progress": "<3 lines>",
 "next": "<what campaign {n + 1} should do, or empty if the route is exhausted>"}}""")
-    r = R.ask("claude", f"deep{n}", prompt, timeout_min=330, max_turns=800)
+    def more(text):
+        j = models.extract_json(text) or {}
+        if j.get("settled") or not (j.get("next") or "").strip():
+            return None
+        return (f"Continue the campaign now, in this session, with the next step you named: {j['next']}\n"
+                "Keep appending progress to campaign.md and end with the same JSON.")
+    r = R.ask("claude", f"deep{n}", prompt, timeout_min=330, max_turns=800, keep_going=more, nudges=3)
     j = models.extract_json(r.text) or {}
     with open(camp, "a", encoding="utf-8") as f:
         f.write(f"\n## Campaign {n} ({dt.datetime.now():%Y-%m-%d %H:%M})\n{j.get('progress', r.text[-1500:])}\n"

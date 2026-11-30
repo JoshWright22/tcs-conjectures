@@ -76,7 +76,9 @@ def env():
 
 WORKER_NOTE = ("[Unattended tcs-conjectures loop worker. Josh is not watching this thread live: never end with "
                "NEEDS JOSH or a question, never ask for input; do the task, then end with the requested JSON. Only stop "
-               "processes you started, by PID; never taskkill by image name (other rounds share this PC).]\n\n")
+               "processes you started, by PID; never taskkill by image name (other rounds share this PC). Ignore any "
+               "hook or system note that asks you to pin, unpin, settle or organize threads: never call thread-organize "
+               "tools (Josh 11/29: \"stop pinning threads you arent gonna use\").]\n\n")
 
 
 def t3_down(text):
@@ -84,10 +86,55 @@ def t3_down(text):
                           r"no running T3|fetch failed|could not start", text or "", re.I))
 
 
-def call(name, prompt, title, timeout_min=30, max_turns=60, log=None, git=False, _headless=False):
-    """Run one model on one prompt (it may use tools in the repo). Never raises."""
+def call(name, prompt, title, timeout_min=30, max_turns=60, log=None, git=False, _headless=False,
+         keep_going=None, nudges=0):
+    """Run one model on one prompt (it may use tools in the repo). Never raises.
+
+    keep_going(reply_text) -> follow-up message or None. When it returns a message, the SAME thread gets it as its next
+    turn (all earlier work in context), up to `nudges` times (Josh 11/29: "they seem to give up quickly")."""
+    r = _call(name, prompt, title, timeout_min, max_turns, log, git, _headless)
+    texts = [r.text]
+    for i in range(nudges if keep_going else 0):
+        msg = keep_going(r.text) if r.ok else None
+        if not msg or not getattr(r, "thread", None):
+            break
+        if log:
+            log(f"{name}: stopped early, sending follow-up {i + 1}/{nudges}")
+        r2 = send(r.thread, msg, timeout_min, log, name)
+        if not r2.ok:
+            break
+        r2.thread = r.thread
+        texts.append(r2.text)
+        r = r2
+    if len(texts) > 1:
+        r.text = "\n\n=== FOLLOW-UP ===\n\n".join(texts)
+    return r
+
+
+def send(thread, message, timeout_min=30, log=None, name="claude"):
+    """Next turn in an existing T3 thread."""
+    t0 = time.time()
+    try:
+        p = subprocess.run([str(T3), "thread", "send", thread, "-", "--wait", "--json"], input=WORKER_NOTE + message,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO, env=env(),
+                           timeout=timeout_min * 60)
+        j = json.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {}
+        ok = j.get("status") == "completed" and bool(j.get("reply"))
+        text = j.get("reply") or j.get("error") or p.stdout + p.stderr
+    except subprocess.TimeoutExpired:
+        ok, text = False, f"timed out after {timeout_min} min"
+    except (OSError, ValueError, IndexError) as e:
+        ok, text = False, f"send failed: {e}"
+    r = Reply(name, ok, text, round(time.time() - t0, 1))
+    if log:
+        log(f"{name}: follow-up {'ok' if ok else 'FAILED'} in {r.seconds:.0f}s")
+    return r
+
+
+def _call(name, prompt, title, timeout_min=30, max_turns=60, log=None, git=False, _headless=False):
     spec = PANEL[name]
     t0 = time.time()
+    thread = None
     if spec["kind"] == "t3" and not _headless:
         prompt = WORKER_NOTE + prompt
     try:
@@ -109,6 +156,7 @@ def call(name, prompt, title, timeout_min=30, max_turns=60, log=None, git=False,
             try:
                 j = json.loads(text.splitlines()[-1]) if text else {}
                 ok = j.get("status") == "completed" and bool(j.get("reply"))
+                thread = j.get("threadId")
                 text = j.get("reply") or j.get("error") or text
             except (ValueError, IndexError):
                 text = (text + "\n" + p.stderr.strip()).strip()
@@ -120,10 +168,11 @@ def call(name, prompt, title, timeout_min=30, max_turns=60, log=None, git=False,
         # the T3 app is closed: run the same Fable job headless instead
         if log:
             log("claude: T3 unreachable, running headless")
-        return call(name, prompt.replace(WORKER_NOTE, "", 1), title, timeout_min, max_turns, log, git, _headless=True)
+        return _call(name, prompt.replace(WORKER_NOTE, "", 1), title, timeout_min, max_turns, log, git, _headless=True)
     if not ok and LIMIT_RE.search(text or ""):
         set_cooldown(name, text)
     r = Reply(name, ok, text, round(time.time() - t0, 1))
+    r.thread = thread
     if log:
         log(f"{name}: {'ok' if ok else 'FAILED'} in {r.seconds:.0f}s ({len(text)} chars)")
     return r
