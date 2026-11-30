@@ -21,12 +21,12 @@ Curated by Josh Wright with Claude Fable 5.2, Claude Opus 5.5, GPT-6.2 and Gemin
 ## Progress
 
 <!-- PROGRESS START -->
-*Updated 2026-11-30 08:06 (Arizona time) by the loop.*
+*Updated 2026-11-30 08:46 (Arizona time) by the loop.*
 
 - **Results:** 0 verified or counterexample, 1 partial
 - **Not counted:** 2 where prior work turned up, 31 already solved before we started, 1 attempts without a verified result
-- **Queue:** 39 problems waiting, 0 awaiting an independent review
-- **Working on now:** Recursive teaching dimension: a class with RTD/VCD > 5/3, or VCD = 2 with RTD = 4; Labeled sample compression of size exactly d for VC dimension d, on small domains; Degree vs sensitivity exponent: improve log₃6 ≈ 1.631 (upper limit 2)
+- **Queue:** 38 problems waiting, 0 awaiting an independent review
+- **Working on now:** Recursive teaching dimension: a class with RTD/VCD > 5/3, or VCD = 2 with RTD = 4; Labeled sample compression of size exactly d for VC dimension d, on small domains; Additive squares over 4 or 5 integers: avoidable?; Degree vs sensitivity exponent: improve log₃6 ≈ 1.631 (upper limit 2)
 
 Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):
 
