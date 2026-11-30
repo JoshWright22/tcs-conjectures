@@ -44,7 +44,11 @@ RULES = (
     "Lean 4 + Mathlib (Lean v4.33.1, Mathlib v4.33.1, formal-conjectures pinned at d0fda09 under ref/ and as a lake "
     "dependency). A small, clean, fully verified special case beats an ambitious unverified claim. Never claim more "
     "than Lean checks. Never post anything anywhere, never email anyone, never open PRs or issues. Don't touch "
-    "files outside this repo. Heavy searches: keep each under ~10 CPU-minutes."
+    "files outside this repo. Heavy searches: keep each under ~10 CPU-minutes. Aim to PROVE something new (a theorem, "
+    "a new case, a new exact value, a better bound); refuting someone else's claimed proof is not our result (Josh "
+    "11/29: \"I'd prefer to actually prove something\"). Read the DOSSIER first: if any item in it already proves "
+    "your claim (an AI journal like Ideosphere, a Zenodo note, an SSRN copy, a GitHub Lean repo), pick a different "
+    "claim or say nothing new is in reach."
 )
 
 
@@ -181,6 +185,8 @@ class Round:
         return (f"PROBLEM: {self.row['problem']}\nSOURCE: {self.row['source']}\nFIELD: {self.row['field']}\n"
                 f"TABLE NOTES: {self.row['notes']}\nOPEN CHECK NOTES: {self.row.get('open check', '')}\n"
                 f"EARLIER ATTEMPTS: {self.row['models tried']}\n\n{stmt}\n"
+                f"DOSSIER (collected automatically from arXiv, OpenAlex, DataCite, Ideosphere and GitHub; "
+                f"{self.work.relative_to(REPO).as_posix()}/dossier.md):\n{getattr(self, 'dossier', '')[:9000]}\n\n"
                 f"Lessons from earlier rounds (LESSONS.md):\n{lessons}\n\n{RULES}\n")
 
     def lead(self):
@@ -629,6 +635,14 @@ def _run(R, prev_status):
                         f"efforts are on it ({crowd.summary(c)[:200]})")
             commit(R, f"Skip {R.slug}: others are working on it")
         return {"result": "skip", "slug": R.slug}
+    # everything already written on it, before any model call (Josh 11/29: "make sure you get all context on a topic")
+    import dossier
+    try:
+        R.dossier = dossier.build(row, R.work)
+        R.log(f"dossier: {R.dossier.count(chr(10))} lines, {R.dossier.count('- ')} items")
+    except Exception as e:  # noqa: BLE001
+        R.dossier = ""
+        R.log(f"dossier failed: {e!r}")
     built = prebuild(R)
 
     openinfo = phase_open(R)
