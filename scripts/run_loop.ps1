@@ -66,25 +66,23 @@ function Repair($out) {
         -RedirectStandardOutput (Join-Path $state "fixer-last.out") -RedirectStandardError (Join-Path $state "fixer-last.err") | Out-Null
     Say "repair agent started for $out (fixes.jsonl)"
 }
-function StartRound {
-    $id = Get-Date -Format "HHmmss"
+function StartRound($useFF) {
+    $id = Get-Date -Format "yyyyMMdd-HHmmss"
     $out = Join-Path $state "round-$id.out"
-    $useFF = FFHealthy
-    $job = Start-Job -ArgumentList $repo, $ff, $out, $useFF -ScriptBlock {
-        param($repo, $ff, $out, $useFF)
+    $job = Start-Job -ArgumentList $repo, $ff, $out, $useFF, $id -ScriptBlock {
+        param($repo, $ff, $out, $useFF, $id)
         Set-Location $repo
         $t0 = Get-Date
         if ($useFF) {
-            & $ff run --minutes 180 --ram 12 --name "tcs-conjectures round" --project lean-conjectures --evict never --bid 2 -- py -3.12 scripts\round.py *>&1 | Out-File -Encoding utf8 $out
+            # firefighter thread 11/29 (01704da5): declare the 12 GB peak so two rounds never grow to 24 GB together;
+            # --request-id so a retry never queues a second copy; --evict never (Lean rounds can't checkpoint)
+            & $ff run --minutes 180 --ram 12 --request-id "tcs-round-$id" --name "tcs-conjectures round" --project lean-conjectures --evict never --bid 2 -- py -3.12 scripts\round.py *>&1 | Out-File -Encoding utf8 $out
         } else {
             & py -3.12 scripts\round.py *>&1 | Out-File -Encoding utf8 $out
         }
-        $text = Get-Content $out -Raw -Encoding utf8
-        # firefighter refused or broke before our command ran (no round output at all): run the round directly once
-        if ($useFF -and $text -notmatch 'ROUND RESULT|round start|Traceback') {
-            "---- firefighter gave no round; running it directly ----" | Out-File -Append -Encoding utf8 $out
-            & py -3.12 scripts\round.py *>&1 | Out-File -Append -Encoding utf8 $out
-        }
+        # When firefighter gave no round (refused, or Defender killed its client and with it the round), the main loop
+        # sees no result, starts a repair agent, and the next FFHealthy check decides between firefighter and ONE
+        # direct round. Never two direct rounds: two ungoverned 12 GB Lean builds beside the human (firefighter thread).
         $res = (Get-Content $out -Encoding utf8 | Where-Object { $_ -match '^ROUND RESULT ' } | Select-Object -Last 1) -replace '^ROUND RESULT ', ''
         @{ res = $res; minutes = [math]::Round(((Get-Date) - $t0).TotalMinutes, 1); started = $t0.ToString('yyyy-MM-dd HH:mm'); out = $out; ff = $useFF }
     }
@@ -111,8 +109,11 @@ while ((LoopOn) -and (((Get-Date) - $started).TotalMinutes -lt 180)) {
         if (-not $r.res -or $r.res -match '"idle"' -or $r.minutes -lt 3) { $idle++ } else { $idle = 0 }
     }
     if ($idle -ge 5) { Say "5 empty or crashed rounds in a row: ending this run"; break }
-    if ((Running) -lt $maxParallel) {
-        $jobs += StartRound
+    $useFF = FFHealthy
+    $cap = if ($useFF) { $maxParallel } else { 1 }   # firefighter down: one direct round at most
+    if (-not $useFF -and @($jobs | Where-Object { $_.State -eq 'Running' }).Count -gt 0) { $cap = 0 }
+    if ((Running) -lt $cap) {
+        $jobs += StartRound $useFF
         Start-Sleep 90   # stagger: the second round picks the next row after the first marked its own
         continue
     }
