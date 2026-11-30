@@ -13,21 +13,24 @@ Curated by Josh Wright with Claude Fable 5.2, Claude Opus 5.5, GPT-6.2 and Gemin
 ✅ Lean-verified · 🟡 partial result (special case or weaker bound), Lean-verified · ⬜ not formalized
 
 <!-- RESULTS START -->
-No results yet. The loop is working through [TABLE.md](TABLE.md).
+| Problem | Lean | Problem | Lean |
+| :--- | :---: | :--- | :---: |
+| **1.** [Turan graph property sensitivity conjecture: every nontrivial graph property on n vertices has sensitivity at least n - 1, for n up to 6 or 7](results/turan-graph-property-sensitivity-conjecture/) | 🟡 |  |  |
 <!-- RESULTS END -->
 
 ## Progress
 
 <!-- PROGRESS START -->
-*Updated 2026-11-30 11:08 (Arizona time) by the loop.*
+*Updated 2026-11-30 11:32 (Arizona time) by the loop.*
 
-- **Results:** 0 verified or counterexample, 0 partial
+- **Results:** 0 verified or counterexample, 1 partial
 - **Not counted:** 3 where prior work turned up, 64 already solved before we started, 2 attempts without a verified result
 - **Queue:** 10 problems waiting, 0 awaiting an independent review
-- **Working on now:** Labeled sample compression of size exactly d for VC dimension d, on small domains; Turan graph property sensitivity conjecture: every nontrivial graph property on n vertices has sensitivity at least n - 1, for n up to 6 or 7; Degree vs sensitivity exponent: improve log₃6 ≈ 1.631 (upper limit 2)
+- **Working on now:** Labeled sample compression of size exactly d for VC dimension d, on small domains; Degree vs sensitivity exponent: improve log₃6 ≈ 1.631 (upper limit 2)
 
 Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):
 
+- 2026-11-30 Turan graph property sensitivity conjecture: every nontrivial graph property on n vertices has sensitivity at least n - 1, for n up to 6 or 7: **partial**. Kernel-checked proof that every non-constant graph property (monotone or not) on n ≤ 7 vertices has sensitivity at least n − 1, i.e. Turán's graph-property sensitivity conjecture for n ≤ 7 (n = 6 and  Lean proof: Claude Fable 5.2; statement review: Gemini 4 Hydrogen + Claude Fable 5.2 (fresh session, no context).
 - 2026-11-30 Block sensitivity versus sensitivity separation: beat bs = (2/3)s^2 - (1/3)s (Ambainis-Sun), or the exact maximum of bs for s = 3, 4: no verified result (Claude Fable 5.2)
 - 2026-11-30 Plurality problem with three colours: the n = 2..7 exact values were moved out of Results to results/minor/. They came from what is in effect an exhaustive search and settle nothing general (Josh: "im only looking for important results"); the problem is re-queued for a general lower bound above 3⌊n/2⌋ − 2. Queue re-scored for importance: 32 rows skipped as minor, 4 rewritten to the general target.
 - 2026-11-30 Additive squares over 4 or 5 integers: avoidable?: no verified result (Claude Fable 5.2)
@@ -35,7 +38,6 @@ Latest rounds (newest first; full list in [HISTORY.md](HISTORY.md)):
 - 2026-11-30 Scout (Claude Fable 5.2) added 5 problems to TABLE.md
 - 2026-11-30 Recursive teaching dimension: a class with RTD/VCD > 5/3, or VCD = 2 with RTD = 4: Lean-verified partial result by Claude Fable 5.2, not counted: prior work found (https://jmlr.org/papers/volume15/doliwa14a/doliwa14a.pdf).
 - 2026-11-30 Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2): **partial**. For 2 ≤ n ≤ 7 balls with three colours, the least worst-case number of same/different comparisons needed to find a plurality-colour ball or show there is none is exactly ⌊5n/3⌋ − 2 (1, 3, 4, 6, 8, 9), Lean proof: Claude Fable 5.2; statement review: Gemini 4 Hydrogen + Claude Fable 5.2 (fresh session, no context).
-- 2026-11-30 Plurality problem with three colours: exact number of comparisons for small n (between 3⌊n/2⌋ − 2 and ⌊5n/3⌋ − 2): **partial**. For 2 ≤ n ≤ 7 balls with three colours, the exact worst-case number of same-colour comparisons needed to find a plurality ball or declare that none exists is ⌊5n/3⌋ − 2 (1, 3, 4, 6, 8, 9), so the Aign Lean proof: Claude Fable 5.2; statement review: Gemini 4 Hydrogen + Claude Fable 5.2 (fresh session, no context).
 <!-- PROGRESS END -->
 
 ## Verification

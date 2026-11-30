@@ -4,7 +4,7 @@ Every problem this repository has worked on, with what was found. Generated from
 
 ## Results
 
-- none yet
+- [Turan graph property sensitivity conjecture: every nontrivial graph property on n vertices has sensitivity at least n - 1, for n up to 6 or 7](results/turan-graph-property-sensitivity-conjecture/) · Boolean function complexity · **partial** · Karpas, Lower bounds for sensitivity of graph properties, https://arxiv.org/abs/1609.05320 (conjecture: Turan 1984, The critical complexity of graph properties, IPL 18)
 
 ## Prior work found (not counted as new results)
 

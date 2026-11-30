@@ -2,6 +2,7 @@
 
 One line per round, newest first.
 
+- 2026-11-30 Turan graph property sensitivity conjecture: every nontrivial graph property on n vertices has sensitivity at least n - 1, for n up to 6 or 7: **partial**. Kernel-checked proof that every non-constant graph property (monotone or not) on n ≤ 7 vertices has sensitivity at least n − 1, i.e. Turán's graph-property sensitivity conjecture for n ≤ 7 (n = 6 and  Lean proof: Claude Fable 5.2; statement review: Gemini 4 Hydrogen + Claude Fable 5.2 (fresh session, no context).
 - 2026-11-30 Block sensitivity versus sensitivity separation: beat bs = (2/3)s^2 - (1/3)s (Ambainis-Sun), or the exact maximum of bs for s = 3, 4: no verified result (Claude Fable 5.2)
 - 2026-11-30 Plurality problem with three colours: the n = 2..7 exact values were moved out of Results to results/minor/. They came from what is in effect an exhaustive search and settle nothing general (Josh: "im only looking for important results"); the problem is re-queued for a general lower bound above 3⌊n/2⌋ − 2. Queue re-scored for importance: 32 rows skipped as minor, 4 rewritten to the general target.
 - 2026-11-30 Additive squares over 4 or 5 integers: avoidable?: no verified result (Claude Fable 5.2)
