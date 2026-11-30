@@ -257,7 +257,12 @@ VENUES = ("Check every venue: Google Scholar and Semantic Scholar 'cited by' of 
           "(math.CO, math.NT, cs.CC, cs.DS, cs.DM, cs.LG, cs.GT, cs.IT, cs.FL) under every name of the problem and its "
           "authors; DBLP for the authors' later papers; ECCC; erdosproblems.com and OEIS when relevant; MathOverflow and "
           "TCS Stack Exchange; Open Problem Garden; the formal-conjectures repo history (a problem may have been retagged "
-          "solved); Mathlib. Look for equivalent formulations and direct consequences of known theorems too.")
+          "solved) AND its open/merged pull requests; Mathlib. Also the venues where most earlier AI-era resolutions "
+          "were found (Fable research 11/29, from solved-conjectures' 24 withdrawals): Zenodo and figshare via "
+          "DataCite search (api.datacite.org/dois?query=...), the Omega Institute tracker, Principia Math, personal "
+          "GitHub Lean repos (GitHub code search for the problem's name), and the solved-conjectures repo itself "
+          "(github.com/1337isnot1337/solved-conjectures, both main and research branches). Look for equivalent "
+          "formulations and direct consequences of known theorems too.")
 
 
 def phase_open(R):
