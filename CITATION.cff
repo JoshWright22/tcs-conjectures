@@ -11,7 +11,7 @@ authors:
   - name: "GPT-6.2 (OpenAI)"
 repository-code: "https://github.com/JoshWright22/tcs-conjectures"
 url: "https://joshwright22.github.io/tcs-conjectures/"
-license: MIT
+license-url: "https://github.com/JoshWright22/tcs-conjectures/blob/main/LICENSE"
 keywords:
   - Lean 4
   - Mathlib
